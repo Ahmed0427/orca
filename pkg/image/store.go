@@ -221,9 +221,9 @@ func RemoveImage(ref string) error {
 		return fmt.Errorf("failed to remove tag %s: %w", ref, err)
 	}
 	fmt.Printf("Untagged: %s\n", ref)
-	deleted, err := GarbageCollectVerbose()
+	deleted, err := PruneVerbose()
 	if err != nil {
-		return fmt.Errorf("garbage collection failed: %w", err)
+		return fmt.Errorf("prune failed: %w", err)
 	}
 	for _, d := range deleted {
 		fmt.Printf("Deleted: %s\n", d)
@@ -232,12 +232,12 @@ func RemoveImage(ref string) error {
 	return nil
 }
 
-func GarbageCollect() error {
-	_, err := GarbageCollectVerbose()
+func Prune() error {
+	_, err := PruneVerbose()
 	return err
 }
 
-func GarbageCollectVerbose() ([]string, error) {
+func PruneVerbose() ([]string, error) {
 	deleted := make([]string, 0)
 	activeBlobs := make(map[string]bool)
 	activeLayers := make(map[string]bool)

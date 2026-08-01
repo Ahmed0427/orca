@@ -10,7 +10,7 @@ Orca can pull OCI/Docker images from a registry, run containers with Linux names
 - **OverlayFS** - efficient layered root filesystem
 - **Networking** - bridge network (`orca0`) with automatic IP allocation and port mapping
 - **Resource limits** - CPU, memory, and PID limits via cgroups v2
-- **Garbage collection** - removes unused image layers and blobs
+- **Prune** - removes unused image layers and blobs
 
 ## Requirements
 
@@ -42,7 +42,7 @@ sudo ./orca run -d -p 8080:8000 busybox:musl httpd -f -p 8000 -h .
 sudo ./orca images
 sudo ./orca containers
 sudo ./orca rm <container-id>
-sudo ./orca gc # remove unused blobs and layers
+sudo ./orca prune # remove unused blobs and layers
 ```
 
 ### Run options

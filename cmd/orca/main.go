@@ -60,8 +60,8 @@ func main() {
 		imagesCommand(os.Args[2:])
 	case "containers":
 		containersCommand(os.Args[2:])
-	case "gc":
-		gcCommand(os.Args[2:])
+	case "prune":
+		pruneCommand(os.Args[2:])
 	case "help", "--help", "-h":
 		printUsage()
 	default:
@@ -311,13 +311,13 @@ func readContainerCommand(containerPath string) string {
 	return cmd
 }
 
-func gcCommand(args []string) {
+func pruneCommand(args []string) {
 	if len(args) != 0 && args[0] == "--help" {
-		fmt.Fprintf(os.Stderr, "Usage: %s gc\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s prune\n", os.Args[0])
 		return
 	}
-	if err := image.GarbageCollect(); err != nil {
-		log.Fatalf("garbage collection failed: %v\n", err)
+	if err := image.Prune(); err != nil {
+		log.Fatalf("pruning failed: %v\n", err)
 	}
 }
 
@@ -330,7 +330,7 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  verify     Verify structural integrity of an image\n")
 	fmt.Fprintf(os.Stderr, "  images     List downloaded image tags\n")
 	fmt.Fprintf(os.Stderr, "  containers List containers\n")
-	fmt.Fprintf(os.Stderr, "  gc         Run garbage collection on unused blobs/layers\n")
+	fmt.Fprintf(os.Stderr, "  prune      Remove unused image layers and blobs\n")
 	fmt.Fprintf(os.Stderr, "\nRun 'orca <command> --help' for more information on a command.\n")
 }
 
