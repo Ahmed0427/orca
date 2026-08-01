@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,27 +22,23 @@ func RemoveContainer(id string) error {
 	cgroupPath := filepath.Join(CgroupRoot, "orca", id)
 	parentCgroupProcs := filepath.Join(CgroupRoot, "orca", "cgroup.procs")
 
-	pidBytes, err := os.ReadFile(filepath.Join(containerPath, "container.pid"))
-	if err == nil {
-		pid, _ := strconv.Atoi(strings.TrimSpace(string(pidBytes)))
-		if pid > 0 {
+	if pidBytes, err := os.ReadFile(filepath.Join(containerPath, "container.pid")); err == nil {
+		if pid, _ := strconv.Atoi(strings.TrimSpace(string(pidBytes))); pid > 0 {
 			_ = syscall.Kill(pid, syscall.SIGKILL)
 			EnsureTerminated(pid)
-		} else {
-			panic("container dir corrupted")
 		}
 	}
 
 	procTarget := filepath.Join(rootDir, "proc")
 	if err := syscall.Unmount(procTarget, syscall.MNT_DETACH); err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.EINVAL) {
-			return fmt.Errorf("failed to unmount procfs: %v", err)
+			log.Printf("warning: failed to unmount procfs: %v", err)
 		}
 	}
 
 	if err := syscall.Unmount(rootDir, syscall.MNT_DETACH); err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.EINVAL) {
-			return fmt.Errorf("failed to unmount overlay root: %v", err)
+			log.Printf("warning: failed to unmount overlay root: %v", err)
 		}
 	}
 
@@ -53,14 +50,14 @@ func RemoveContainer(id string) error {
 			for _, pidStr := range pids {
 				if pid, err := strconv.Atoi(pidStr); err == nil {
 					_ = syscall.Kill(pid, syscall.SIGKILL)
-
 					_ = os.WriteFile(parentCgroupProcs, []byte(pidStr), 0644)
 				}
 			}
 		}
 
 		cgroupRemoveErr = os.Remove(cgroupPath)
-		if cgroupRemoveErr == nil {
+		if cgroupRemoveErr == nil || os.IsNotExist(cgroupRemoveErr) {
+			cgroupRemoveErr = nil
 			break
 		}
 
@@ -68,22 +65,16 @@ func RemoveContainer(id string) error {
 	}
 
 	if cgroupRemoveErr != nil {
-		return fmt.Errorf("failed to remove cgroup dir: %v", cgroupRemoveErr)
+		log.Printf("warning: failed to remove cgroup dir: %v", cgroupRemoveErr)
 	}
 
-	stateDir := image.ContainerPath(id)
-	configBytes, err := os.ReadFile(filepath.Join(stateDir, "config.json"))
-	if err != nil {
-		return fmt.Errorf("failed to read config: %w", err)
-	}
 	var cc ContainerConfig
-	if err := json.Unmarshal(configBytes, &cc); err != nil {
-		return err
+	if configBytes, err := os.ReadFile(filepath.Join(containerPath, "config.json")); err == nil {
+		_ = json.Unmarshal(configBytes, &cc)
 	}
-
 	CleanupContainer(id, cc.PortMap)
 
-	if err := os.RemoveAll(containerPath); err != nil {
+	if err := os.RemoveAll(containerPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove container directory: %w", err)
 	}
 

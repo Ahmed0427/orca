@@ -92,6 +92,14 @@ func RunImage(tag string, userCmd []string, opts RunOptions) error {
 	if err != nil {
 		return err
 	}
+
+	var success bool
+	defer func() {
+		if !success {
+			_ = RemoveContainer(id)
+		}
+	}()
+
 	if err := MountOverlay(id, tag, cfg); err != nil {
 		return err
 	}
@@ -136,6 +144,7 @@ func RunImage(tag string, userCmd []string, opts RunOptions) error {
 		return err
 	}
 
+	success = true
 	CreateContainer(cc)
 
 	if opts.Detach {
