@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"sync"
 
 	"github.com/ahmed0427/orca/pkg/progress"
 )
@@ -74,45 +73,46 @@ func PullImage(target string) error {
 		}
 	}
 
-	var wg sync.WaitGroup
-	errChan := make(chan error, len(manifestResult.Manifest.Layers))
-
 	fmt.Print("Extracting layers... ")
 
 	for i, l := range manifestResult.Manifest.Layers {
-		wg.Add(1)
-		go func(index int, layerDigest string) {
-			defer wg.Done()
+		diffID := conf.Rootfs.DiffIds[i]
+		id := LayerID(diffID)
 
-			id := LayerID(conf.Rootfs.DiffIds[index])
-			if LayerExists(id) {
-				return
-			}
-
-			f, err := os.Open(BlobPath(layerDigest))
-			if err != nil {
-				errChan <- err
-				return
-			}
-			defer f.Close()
-
-			if err := ExtractLayerTGZ(f, LayerPath(id)); err != nil {
-				errChan <- err
-				return
-			}
-			_ = os.Remove(BlobPath(layerDigest)) // cleanup compressed blob right after extraction
-		}(i, l.Digest)
-	}
-
-	wg.Wait()
-	close(errChan)
-
-	for err := range errChan {
-		if err != nil {
-			return fmt.Errorf("extraction error: %w", err)
+		if LayerExists(id) {
+			_ = os.Remove(BlobPath(l.Digest))
+			continue
 		}
+
+		blobFile, err := os.Open(BlobPath(l.Digest))
+		if err != nil {
+			return fmt.Errorf("failed to open layer blob %s: %w", l.Digest, err)
+		}
+
+		tmpPath := LayerPath(id) + ".tmp"
+		_ = os.RemoveAll(tmpPath)
+
+		if err := os.MkdirAll(tmpPath, 0755); err != nil {
+			blobFile.Close()
+			return fmt.Errorf("failed to create temp layer dir: %w", err)
+		}
+
+		if err := ExtractLayerTGZ(blobFile, tmpPath); err != nil {
+			blobFile.Close()
+			_ = os.RemoveAll(tmpPath)
+			return fmt.Errorf("failed extracting layer %s: %w", id, err)
+		}
+		blobFile.Close()
+
+		if err := os.Rename(tmpPath, LayerPath(id)); err != nil {
+			_ = os.RemoveAll(tmpPath)
+			return fmt.Errorf("failed committing layer %s: %w", id, err)
+		}
+
+		_ = os.Remove(BlobPath(l.Digest))
 	}
 
 	fmt.Println("Done")
 	return nil
+
 }

@@ -52,7 +52,7 @@ func ExtractLayerTGZ(compressedStream io.Reader, targetDir string) error {
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory for whiteout: %w", err)
 			}
-			if err := unix.Mknod(targetPath, unix.S_IFCHR|0600, 0); err != nil {
+			if err := unix.Mknod(targetPath, unix.S_IFCHR|0600, int(unix.Mkdev(0, 0))); err != nil {
 				return fmt.Errorf("failed to create whiteout device at %s: %w", targetPath, err)
 			}
 			continue
@@ -84,6 +84,7 @@ func ExtractLayerTGZ(compressedStream io.Reader, targetDir string) error {
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory: %w", err)
 			}
+			_ = os.Remove(target) // remove old file if it exists
 			if err := os.Symlink(header.Linkname, target); err != nil {
 				return fmt.Errorf("failed to create symlink: %w", err)
 			}
@@ -93,6 +94,7 @@ func ExtractLayerTGZ(compressedStream io.Reader, targetDir string) error {
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory: %w", err)
 			}
+			_ = os.Remove(target) // remove old file if it exists
 			if err := os.Link(old, target); err != nil {
 				return fmt.Errorf("failed to create link from %s to %s: %w", old, target, err)
 			}
