@@ -42,9 +42,12 @@ func CreateContainer(cc ContainerConfig) {
 	RunCmd("ip", "netns", "add", name)
 
 	hostVeth := fmt.Sprintf("veth-%s", name)
-	RunCmd("ip", "link", "add", hostVeth, "type", "veth", "peer", "name", "eth0")
 
-	RunCmd("ip", "link", "set", "eth0", "netns", name)
+	peerVeth := fmt.Sprintf("vpeer-%s", name)
+	RunCmd("ip", "link", "add", hostVeth, "type", "veth", "peer", "name", peerVeth)
+
+	RunCmd("ip", "link", "set", peerVeth, "netns", name)
+	RunCmd("ip", "netns", "exec", name, "ip", "link", "set", peerVeth, "name", "eth0")
 
 	RunCmd("ip", "link", "set", hostVeth, "master", BridgeName)
 	RunCmd("ip", "link", "set", hostVeth, "up")
