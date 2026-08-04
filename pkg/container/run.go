@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -18,9 +17,7 @@ import (
 	"time"
 
 	"github.com/ahmed0427/orca/pkg/image"
-	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
-	"golang.org/x/term"
 )
 
 type CgroupSpecs struct {
@@ -28,13 +25,11 @@ type CgroupSpecs struct {
 }
 
 type RunOptions struct {
-	Interactive bool
-	TTY         bool
-	Detach      bool
-	Name        string
-	Hostname    string
-	PortMap     string
-	Limits      CgroupSpecs
+	Detach   bool
+	Name     string
+	Hostname string
+	PortMap  string
+	Limits   CgroupSpecs
 }
 
 type ContainerConfig struct {
@@ -45,7 +40,6 @@ type ContainerConfig struct {
 	Env      []string
 	RootDir  string
 	Limits   CgroupSpecs
-	TTY      bool
 }
 
 const CgroupRoot = "/sys/fs/cgroup"
@@ -75,10 +69,6 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 }
 
 func RunImage(tag string, userCmd []string, opts RunOptions) error {
-	if opts.Detach && opts.Interactive {
-		return fmt.Errorf("cannot combine -d with -i")
-	}
-
 	manifest, err := image.ReadManifest(image.EncodeRef(tag))
 	if err != nil {
 		return err
@@ -130,7 +120,6 @@ func RunImage(tag string, userCmd []string, opts RunOptions) error {
 		RootDir:  rootDir,
 		PortMap:  opts.PortMap,
 		Limits:   opts.Limits,
-		TTY:      opts.TTY,
 	}
 
 	configPath := filepath.Join(containerPath, "config.json")
@@ -150,93 +139,15 @@ func RunImage(tag string, userCmd []string, opts RunOptions) error {
 	if opts.Detach {
 		return StartDetached(id, cc)
 	}
-	return StartAttached(id, cc, opts)
+	return StartAttached(id, cc)
 }
 
-func StartAttached(id string, cc ContainerConfig, opts RunOptions) error {
+func StartAttached(id string, cc ContainerConfig) error {
 	exeCmd := NewIsolatedCmd(id)
-	if !opts.Interactive || !opts.TTY {
-		return StartWithoutPTY(exeCmd, id, cc, opts.Interactive)
-	}
-	return StartWithPTY(exeCmd, id, cc)
-}
 
-func StartWithPTY(exeCmd *exec.Cmd, id string, cc ContainerConfig) error {
-	ptm, pts, err := pty.Open()
-	if err != nil {
-		return fmt.Errorf("pty open: %w", err)
-	}
-
-	exeCmd.Stdin = pts
-	exeCmd.Stdout = pts
-	exeCmd.Stderr = pts
-	exeCmd.SysProcAttr.Setsid = true
-	exeCmd.SysProcAttr.Setctty = true
-
-	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
-	if err != nil {
-		pts.Close()
-		ptm.Close()
-		return fmt.Errorf("term raw: %w", err)
-	}
-	defer term.Restore(int(os.Stdin.Fd()), oldState)
-
-	if ws, err := pty.GetsizeFull(os.Stdin); err == nil {
-		pty.Setsize(ptm, ws)
-	}
-
-	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, syscall.SIGWINCH)
-	defer signal.Stop(sigCh)
-	go func() {
-		for range sigCh {
-			if ws, err := pty.GetsizeFull(os.Stdin); err == nil {
-				pty.Setsize(ptm, ws)
-			}
-		}
-	}()
-
-	go io.Copy(ptm, os.Stdin)
-	go io.Copy(os.Stdout, ptm)
-
-	if err := exeCmd.Start(); err != nil {
-		pts.Close()
-		ptm.Close()
-		return fmt.Errorf("start container: %w", err)
-	}
-
-	// Apply cgroups from host using the child's host PID
-	if err := SetupCgroups(cc.Name, cc.Limits, exeCmd.Process.Pid); err != nil {
-		log.Printf("warning: cgroup apply failed: %v", err)
-	}
-
-	err = exeCmd.Wait()
-
-	ptm.Close()
-	pts.Close()
-
-	exitCode := 0
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			exitCode = exitErr.ExitCode()
-		} else {
-			exitCode = 1
-		}
-	}
-	CleanupContainer(id, cc.PortMap)
-	stateDir := image.ContainerPath(id)
-	return os.WriteFile(filepath.Join(stateDir, "exit-code"),
-		[]byte(strconv.Itoa(exitCode)), 0644)
-}
-
-func StartWithoutPTY(exeCmd *exec.Cmd, id string, cc ContainerConfig, interactive bool) error {
-	if interactive {
-		exeCmd.Stdin = os.Stdin
-	} else {
-		exeCmd.Stdin, _ = os.Open(os.DevNull)
-	}
 	exeCmd.Stdout = os.Stdout
 	exeCmd.Stderr = os.Stderr
+	exeCmd.Stdin = os.Stdin
 
 	if err := exeCmd.Start(); err != nil {
 		return fmt.Errorf("start container: %w", err)
@@ -265,6 +176,7 @@ func StartWithoutPTY(exeCmd *exec.Cmd, id string, cc ContainerConfig, interactiv
 			exitCode = 1
 		}
 	}
+
 	CleanupContainer(id, cc.PortMap)
 	stateDir := image.ContainerPath(id)
 	return os.WriteFile(filepath.Join(stateDir, "exit-code"),

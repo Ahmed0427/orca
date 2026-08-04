@@ -47,17 +47,15 @@ sudo ./orca prune # remove unused blobs and layers
 
 ### Run options
 
-| Flag         | Description                          |
-| ------------ | ------------------------------------ |
-| `-i`         | Keep stdin open (default true)       |
-| `-t`         | Allocate a pseudo-TTY (default true) |
-| `-d`         | Run container in background          |
-| `-p`         | Port mapping (`host:container`)      |
-| `--name`     | Assign a name to the container       |
-| `--hostname` | Container host name                  |
-| `--memory`   | Memory limit (e.g. `256m`)           |
-| `--cpu`      | CPU limit (e.g. `1.5`)               |
-| `--pids`     | Max number of processes              |
+| Flag         | Description                     |
+| ------------ | ------------------------------- |
+| `-d`         | Run container in background     |
+| `-p`         | Port mapping (`host:container`) |
+| `--name`     | Assign a name to the container  |
+| `--hostname` | Container host name             |
+| `--memory`   | Memory limit (e.g. `256m`)      |
+| `--cpu`      | CPU limit (e.g. `1.5`)          |
+| `--pids`     | Max number of processes         |
 
 ## Storage
 

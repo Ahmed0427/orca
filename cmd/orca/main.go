@@ -79,8 +79,6 @@ func runCommand(args []string) {
 		flags.PrintDefaults()
 	}
 
-	interactive := flags.Bool("i", true, "Keep stdin open even when not attached")
-	tty := flags.Bool("t", true, "Allocate a pseudo-TTY")
 	detach := flags.Bool("d", false, "Run container in background and print container ID")
 	portMap := flags.String("p", "", "port mapping")
 	name := flags.String("name", "", "Assign a name to the container")
@@ -97,22 +95,14 @@ func runCommand(args []string) {
 		os.Exit(1)
 	}
 
-	// -d implies no -i and no -t (user can still specify but we clamp it)
-	if *detach {
-		*interactive = false
-		*tty = false
-	}
-
 	registry, namespace, repo, tag := image.ParseImageTarget(flags.Arg(0))
 	fullRef := image.FullRef(registry, namespace, repo, tag)
 
 	opts := container.RunOptions{
-		Interactive: *interactive,
-		TTY:         *tty,
-		Detach:      *detach,
-		Name:        *name,
-		Hostname:    *hostname,
-		PortMap:     *portMap,
+		Detach:   *detach,
+		Name:     *name,
+		Hostname: *hostname,
+		PortMap:  *portMap,
 		Limits: container.CgroupSpecs{
 			MemoryMax: *memory,
 			CPUMax:    *cpu,

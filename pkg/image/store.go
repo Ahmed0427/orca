@@ -127,7 +127,7 @@ func ListImages() ([]string, error) {
 func ReadManifest(tag string) (*ManifestResponse, error) {
 	manifestPath := TagPath(tag)
 	if !PathExists(manifestPath) {
-		return nil, fmt.Errorf("image %s not found", tag)
+		return nil, fmt.Errorf("image not found")
 	}
 	manifestBytes, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -145,7 +145,7 @@ func GetManifestSize(tag string) (int64, error) {
 	info, err := os.Stat(TagPath(tag))
 	if err != nil {
 		if os.IsNotExist(err) {
-			return 0, fmt.Errorf("image %s not found", tag)
+			return 0, fmt.Errorf("image not found")
 		}
 		return 0, fmt.Errorf("failed to get manifest size: %w", err)
 	}
