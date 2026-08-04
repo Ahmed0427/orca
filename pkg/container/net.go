@@ -32,7 +32,7 @@ func RunCmdSilent(name string, args ...string) error {
 	return cmd.Run()
 }
 
-func CreateContainer(cc ContainerConfig) {
+func CreateContainerNet(cc ContainerConfig) {
 	id := cc.Name
 
 	EnsureBridge()
@@ -167,7 +167,7 @@ func AllocateIP() string {
 	return fmt.Sprintf("10.200.0.%d/16", lastOctet)
 }
 
-func CleanupContainer(id string, portMap string) {
+func CleanupContainerNet(id string, portMap string) {
 	name := id[len(id)-8:]
 	vethHost := fmt.Sprintf("veth-%s", name)
 	_ = RunCmdSilent("ip", "link", "del", vethHost)

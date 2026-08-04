@@ -72,7 +72,7 @@ func RemoveContainer(id string) error {
 	if configBytes, err := os.ReadFile(filepath.Join(containerPath, "config.json")); err == nil {
 		_ = json.Unmarshal(configBytes, &cc)
 	}
-	CleanupContainer(id, cc.PortMap)
+	CleanupContainerNet(id, cc.PortMap)
 
 	if err := os.RemoveAll(containerPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove container directory: %w", err)

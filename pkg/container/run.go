@@ -134,7 +134,7 @@ func RunImage(tag string, userCmd []string, opts RunOptions) error {
 	}
 
 	success = true
-	CreateContainer(cc)
+	CreateContainerNet(cc)
 
 	if opts.Detach {
 		return StartDetached(id, cc)
@@ -177,7 +177,7 @@ func StartAttached(id string, cc ContainerConfig) error {
 		}
 	}
 
-	CleanupContainer(id, cc.PortMap)
+	CleanupContainerNet(id, cc.PortMap)
 	stateDir := image.ContainerPath(id)
 	return os.WriteFile(filepath.Join(stateDir, "exit-code"),
 		[]byte(strconv.Itoa(exitCode)), 0644)
@@ -251,7 +251,7 @@ func RunShim(id string) error {
 		}
 	}
 
-	CleanupContainer(id, cc.PortMap)
+	CleanupContainerNet(id, cc.PortMap)
 	return os.WriteFile(filepath.Join(stateDir, "exit-code"),
 		[]byte(strconv.Itoa(exitCode)), 0644)
 }
