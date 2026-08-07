@@ -25,11 +25,9 @@ type CgroupSpecs struct {
 }
 
 type RunOptions struct {
-	Detach   bool
-	Name     string
-	Hostname string
-	PortMap  string
-	Limits   CgroupSpecs
+	Detach  bool
+	PortMap string
+	Limits  CgroupSpecs
 }
 
 type ContainerConfig struct {
@@ -103,14 +101,8 @@ func RunImage(tag string, userCmd []string, opts RunOptions) error {
 	}
 	env := append(cfg.Config.Env, "TERM="+os.Getenv("TERM"))
 
-	name := opts.Name
-	if name == "" {
-		name = id
-	}
-	hostname := opts.Hostname
-	if hostname == "" {
-		hostname = name
-	}
+	name := id
+	hostname := id
 
 	cc := ContainerConfig{
 		Name:     name,

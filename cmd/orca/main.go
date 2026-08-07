@@ -81,8 +81,6 @@ func runCommand(args []string) {
 
 	detach := flags.Bool("d", false, "Run container in background and print container ID")
 	portMap := flags.String("p", "", "port mapping")
-	name := flags.String("name", "", "Assign a name to the container")
-	hostname := flags.String("hostname", "", "Container host name")
 	memory := flags.String("memory", "", "Memory limit (e.g. 256m)")
 	cpu := flags.String("cpu", "", "CPU limit (e.g. 1.5 or 0.5)")
 	pids := flags.String("pids", "", "Maximum number of processes")
@@ -99,10 +97,8 @@ func runCommand(args []string) {
 	fullRef := image.FullRef(registry, namespace, repo, tag)
 
 	opts := container.RunOptions{
-		Detach:   *detach,
-		Name:     *name,
-		Hostname: *hostname,
-		PortMap:  *portMap,
+		Detach:  *detach,
+		PortMap: *portMap,
 		Limits: container.CgroupSpecs{
 			MemoryMax: *memory,
 			CPUMax:    *cpu,

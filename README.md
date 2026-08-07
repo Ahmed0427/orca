@@ -47,15 +47,13 @@ sudo ./orca prune # remove unused blobs and layers
 
 ### Run options
 
-| Flag         | Description                     |
-| ------------ | ------------------------------- |
-| `-d`         | Run container in background     |
-| `-p`         | Port mapping (`host:container`) |
-| `--name`     | Assign a name to the container  |
-| `--hostname` | Container host name             |
-| `--memory`   | Memory limit (e.g. `256m`)      |
-| `--cpu`      | CPU limit (e.g. `1.5`)          |
-| `--pids`     | Max number of processes         |
+| Flag      | Description                     |
+| --------- | ------------------------------- |
+| `-d`      | Run container in background     |
+| `-p`      | Port mapping (`host:container`) |
+| `-memory` | Memory limit (e.g. `256m`)      |
+| `-cpu`    | CPU limit (e.g. `1.5`)          |
+| `-pids`   | Max number of processes         |
 
 ## Storage
 
@@ -68,5 +66,5 @@ All data is stored under `/var/orca`:
 
 ## Networking
 
-Orca creates a bridge `orca0` (`10.200.0.0/16`) and places each container in its own network namespace with a veth pair. Port mapping uses iptables DNAT rules.
+Orca creates a bridge `orca0` (`10.200.0.0/24`) and places each container in its own network namespace with a veth pair. Port mapping uses iptables DNAT rules.
 To tear down the bridge and all iptables rules, remove all containers with `orca rm all`.

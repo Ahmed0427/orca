@@ -11,8 +11,8 @@ import (
 const (
 	BridgeName    = "orca0"
 	IPForwardFile = "/proc/sys/net/ipv4/ip_forward"
-	BridgeIP      = "10.200.0.1/16"
-	SubnetCIDR    = "10.200.0.0/16"
+	BridgeIP      = "10.200.0.1/24"
+	SubnetCIDR    = "10.200.0.0/24"
 	StartIP       = 2
 )
 
@@ -37,7 +37,10 @@ func CreateContainerNet(cc ContainerConfig) {
 
 	EnsureBridge()
 
-	name := id[len(id)-8:]
+	name := id
+	if len(id) > 8 {
+		name = id[len(id)-8:]
+	}
 
 	RunCmd("ip", "netns", "add", name)
 
@@ -128,7 +131,7 @@ func SetupPortMapping(containerIP, portMap string) {
 
 	ports := strings.Split(portMap, ":")
 	if len(ports) != 2 {
-		panic("port mapping must provide two ports in form 'hostPort:ContainerPort'")
+		log.Fatalf("port mapping must provide two ports in form 'hostPort:ContainerPort'")
 	}
 
 	hostPort, containerPort := ports[0], ports[1]
@@ -159,16 +162,49 @@ func AddRuleIfMissing(table, chain string, rule ...string) {
 }
 
 func AllocateIP() string {
-	entries, _ := os.ReadDir("/var/run/netns")
-	lastOctet := StartIP + len(entries)
-	if lastOctet > 254 {
-		log.Fatalf("Subnet exhausted! Too many containers.")
+	used := make(map[int]bool)
+	entries, err := os.ReadDir("/var/run/netns")
+	if err == nil {
+		for _, entry := range entries {
+			ns := entry.Name()
+			if ns == "" || ns == "default" {
+				continue
+			}
+
+			out, err := exec.Command("ip", "netns", "exec", ns,
+				"ip", "-o", "-4", "addr", "show", "dev", "eth0").Output()
+
+			if err != nil {
+				continue
+			}
+
+			fields := strings.Fields(string(out))
+			for i, f := range fields {
+				if f == "inet" && i+1 < len(fields) {
+					var octet int
+					if _, err := fmt.Sscanf(fields[i+1], "10.200.0.%d", &octet); err == nil {
+						used[octet] = true
+					}
+				}
+			}
+		}
 	}
-	return fmt.Sprintf("10.200.0.%d/16", lastOctet)
+
+	for octet := StartIP; octet <= 254; octet++ {
+		if !used[octet] {
+			return fmt.Sprintf("10.200.0.%d/24", octet)
+		}
+	}
+
+	log.Fatalf("Subnet exhausted! Too many containers.")
+	return ""
 }
 
 func CleanupContainerNet(id string, portMap string) {
-	name := id[len(id)-8:]
+	name := id
+	if len(id) > 8 {
+		name = id[len(id)-8:]
+	}
 	vethHost := fmt.Sprintf("veth-%s", name)
 	_ = RunCmdSilent("ip", "link", "del", vethHost)
 	_ = RunCmdSilent("ip", "netns", "del", name)
@@ -176,7 +212,8 @@ func CleanupContainerNet(id string, portMap string) {
 	if portMap != "" {
 		ports := strings.Split(portMap, ":")
 		if len(ports) != 2 {
-			panic("port mapping must provide two ports in form 'hostPort:ContainerPort'")
+			log.Printf("Warning: invalid port mapping format: %s", portMap)
+			return
 		}
 		hostPort := ports[0]
 
