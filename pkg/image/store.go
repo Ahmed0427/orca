@@ -73,7 +73,7 @@ func DirSize(path string) (int64, error) {
 }
 
 func ImageSize(ref string) (int64, error) {
-	manifest, err := ReadManifest(EncodeRef(ref))
+	manifest, err := ReadManifest(ref)
 	if err != nil {
 		return 0, err
 	}
@@ -83,7 +83,7 @@ func ImageSize(ref string) (int64, error) {
 		return 0, err
 	}
 
-	manifestSize, err := GetManifestSize(EncodeRef(ref))
+	manifestSize, err := GetManifestSize(ref)
 	if err != nil {
 		return 0, err
 	}
@@ -124,8 +124,12 @@ func ListImages() ([]string, error) {
 	return images, nil
 }
 
-func ReadManifest(tag string) (*ManifestResponse, error) {
-	manifestPath := TagPath(tag)
+func SaveManifest(ref string, raw []byte) error {
+	return os.WriteFile(TagPath(EncodeRef(ref)), raw, 0644)
+}
+
+func ReadManifest(ref string) (*ManifestResponse, error) {
+	manifestPath := TagPath(EncodeRef(ref))
 	if !PathExists(manifestPath) {
 		return nil, fmt.Errorf("image not found")
 	}
@@ -141,8 +145,8 @@ func ReadManifest(tag string) (*ManifestResponse, error) {
 	return manifest, nil
 }
 
-func GetManifestSize(tag string) (int64, error) {
-	info, err := os.Stat(TagPath(tag))
+func GetManifestSize(ref string) (int64, error) {
+	info, err := os.Stat(TagPath(EncodeRef(ref)))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return 0, fmt.Errorf("image not found")
@@ -173,8 +177,7 @@ func GetConfigSize(digest string) (int64, error) {
 }
 
 func VerifyImage(ref string) error {
-	tag := EncodeRef(ref)
-	manifest, err := ReadManifest(tag)
+	manifest, err := ReadManifest(ref)
 	if err != nil {
 		return err
 	}
@@ -260,7 +263,7 @@ func PruneVerbose() ([]string, error) {
 		if err := VerifyImage(ref); err != nil {
 			continue
 		}
-		manifest, err := ReadManifest(tagFile.Name())
+		manifest, err := ReadManifest(ref)
 		if err != nil {
 			continue
 		}

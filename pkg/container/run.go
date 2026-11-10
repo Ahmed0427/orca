@@ -67,7 +67,7 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 }
 
 func RunImage(tag string, userCmd []string, opts RunOptions) error {
-	manifest, err := image.ReadManifest(image.EncodeRef(tag))
+	manifest, err := image.ReadManifest(tag)
 	if err != nil {
 		return err
 	}

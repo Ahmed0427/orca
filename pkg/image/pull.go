@@ -22,8 +22,7 @@ func PullImage(target string) error {
 	}
 
 	fullRef := FullRef(registry, namespace, repo, tag)
-	manifestPath := TagPath(EncodeRef(fullRef))
-	if err := os.WriteFile(manifestPath, manifestResult.RawBytes, 0644); err != nil {
+	if err := SaveManifest(fullRef, manifestResult.RawBytes); err != nil {
 		return fmt.Errorf("failed to write manifest: %w", err)
 	}
 
