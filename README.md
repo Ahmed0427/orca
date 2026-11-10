@@ -59,9 +59,9 @@ sudo ./orca prune # remove unused blobs and layers
 
 All data is stored under `/var/orca`:
 
-- `/var/orca/blobs` - compressed image layers and config blobs
+- `/var/orca/blobs` - content-addressed blobs (manifests, configs, compressed layers), named by sha256 digest
 - `/var/orca/layers` - extracted layer directories
-- `/var/orca/tags` - image tag manifests
+- `/var/orca/tags.json` - maps image refs (e.g. `docker.io/library/alpine:latest`) to manifest digests
 - `/var/orca/containers` - container state and overlay mounts
 
 ## Networking

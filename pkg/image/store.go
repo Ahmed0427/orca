@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -16,7 +17,6 @@ var BasePath = "/var/orca"
 
 func BlobPath(digest string) string  { return filepath.Join(BasePath, "blobs", digest) }
 func LayerPath(id string) string     { return filepath.Join(BasePath, "layers", id) }
-func TagPath(tag string) string      { return filepath.Join(BasePath, "tags", tag) }
 func ContainerPath(id string) string { return filepath.Join(BasePath, "containers", id) }
 
 func PathExists(path string) bool    { _, err := os.Stat(path); return err == nil }
@@ -30,13 +30,49 @@ func FullRef(registry, namespace, repo, tag string) string {
 	return fmt.Sprintf("%s/%s/%s:%s", registry, namespace, repo, tag)
 }
 
-func EncodeRef(ref string) string {
-	return hex.EncodeToString([]byte(ref))
+// tags.json maps image refs ("docker.io/library/alpine:latest") to the
+// digest of their manifest. The manifest itself is stored as a normal blob.
+func tagsFile() string { return filepath.Join(BasePath, "tags.json") }
+
+func readTags() (map[string]string, error) {
+	tags := map[string]string{}
+	b, err := os.ReadFile(tagsFile())
+	if os.IsNotExist(err) {
+		return tags, nil // no images pulled yet
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read tags: %w", err)
+	}
+	if err := json.Unmarshal(b, &tags); err != nil {
+		return nil, fmt.Errorf("corrupted tags file: %w", err)
+	}
+	return tags, nil
 }
 
-func DecodeRef(filename string) string {
-	decodedBytes, _ := hex.DecodeString(filename)
-	return string(decodedBytes)
+// writeTags writes to a temp file and renames it over tags.json.
+// rename is atomic, so a crash can't leave a half-written file.
+func writeTags(tags map[string]string) error {
+	b, err := json.MarshalIndent(tags, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := tagsFile() + ".tmp"
+	if err := os.WriteFile(tmp, b, 0644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, tagsFile())
+}
+
+func resolveTag(ref string) (string, error) {
+	tags, err := readTags()
+	if err != nil {
+		return "", err
+	}
+	digest, ok := tags[ref]
+	if !ok {
+		return "", fmt.Errorf("image not found")
+	}
+	return digest, nil
 }
 
 func EnsureDirs() error {
@@ -44,7 +80,6 @@ func EnsureDirs() error {
 		BasePath,
 		filepath.Join(BasePath, "blobs"),
 		filepath.Join(BasePath, "layers"),
-		filepath.Join(BasePath, "tags"),
 		filepath.Join(BasePath, "containers"),
 	}
 	for _, d := range dirs {
@@ -108,35 +143,42 @@ func ImageSize(ref string) (int64, error) {
 }
 
 func ListImages() ([]string, error) {
-	tagsDir := filepath.Join(BasePath, "tags")
-	if !PathExists(tagsDir) {
-		return nil, fmt.Errorf("tags directory doesn't exist")
-	}
-	entries, err := os.ReadDir(tagsDir)
+	tags, err := readTags()
 	if err != nil {
 		return nil, err
 	}
 	var images []string
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			images = append(images, DecodeRef(entry.Name()))
-		}
+	for ref := range tags {
+		images = append(images, ref)
 	}
+	sort.Strings(images) // map iteration order is random in Go
 	return images, nil
 }
 
+// SaveManifest stores the manifest as a blob named by its sha256,
+// then points ref at that digest.
 func SaveManifest(ref string, raw []byte) error {
-	return os.WriteFile(TagPath(EncodeRef(ref)), raw, 0644)
+	sum := sha256.Sum256(raw)
+	digest := "sha256:" + hex.EncodeToString(sum[:])
+	if err := os.WriteFile(BlobPath(digest), raw, 0644); err != nil {
+		return fmt.Errorf("failed to write manifest blob: %w", err)
+	}
+	tags, err := readTags()
+	if err != nil {
+		return err
+	}
+	tags[ref] = digest
+	return writeTags(tags)
 }
 
 func ReadManifest(ref string) (*ManifestResponse, error) {
-	manifestPath := TagPath(EncodeRef(ref))
-	if !PathExists(manifestPath) {
-		return nil, fmt.Errorf("image not found")
-	}
-	manifestBytes, err := os.ReadFile(manifestPath)
+	digest, err := resolveTag(ref)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read manifest: %w", err)
+		return nil, err
+	}
+	manifestBytes, err := os.ReadFile(BlobPath(digest))
+	if err != nil {
+		return nil, fmt.Errorf("image corrupted: manifest blob missing: %w", err)
 	}
 	manifest := &ManifestResponse{}
 	if err := json.Unmarshal(manifestBytes, manifest); err != nil {
@@ -147,11 +189,12 @@ func ReadManifest(ref string) (*ManifestResponse, error) {
 }
 
 func GetManifestSize(ref string) (int64, error) {
-	info, err := os.Stat(TagPath(EncodeRef(ref)))
+	digest, err := resolveTag(ref)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return 0, fmt.Errorf("image not found")
-		}
+		return 0, err
+	}
+	info, err := os.Stat(BlobPath(digest))
+	if err != nil {
 		return 0, fmt.Errorf("failed to get manifest size: %w", err)
 	}
 	return info.Size(), nil
@@ -217,11 +260,15 @@ func VerifyImage(ref string) error {
 }
 
 func RemoveImage(ref string) error {
-	p := TagPath(EncodeRef(ref))
-	if !PathExists(p) {
+	tags, err := readTags()
+	if err != nil {
+		return err
+	}
+	if _, ok := tags[ref]; !ok {
 		return fmt.Errorf("image tag %s does not exist", ref)
 	}
-	if err := os.Remove(p); err != nil {
+	delete(tags, ref)
+	if err := writeTags(tags); err != nil {
 		return fmt.Errorf("failed to remove tag %s: %w", ref, err)
 	}
 	fmt.Printf("Untagged: %s\n", ref)
@@ -246,21 +293,12 @@ func PruneVerbose() ([]string, error) {
 	activeBlobs := make(map[string]bool)
 	activeLayers := make(map[string]bool)
 
-	tagsDir := filepath.Join(BasePath, "tags")
-	if !PathExists(tagsDir) {
-		return nil, nil
-	}
-
-	tags, err := os.ReadDir(tagsDir)
+	tags, err := readTags()
 	if err != nil {
-		return nil, fmt.Errorf("failed to read tags directory: %w", err)
+		return nil, err
 	}
 
-	for _, tagFile := range tags {
-		if tagFile.IsDir() {
-			continue
-		}
-		ref := DecodeRef(tagFile.Name())
+	for ref, manifestDigest := range tags {
 		if err := VerifyImage(ref); err != nil {
 			continue
 		}
@@ -269,6 +307,7 @@ func PruneVerbose() ([]string, error) {
 			continue
 		}
 
+		activeBlobs[manifestDigest] = true
 		activeBlobs[manifest.Config.Digest] = true
 		config, err := ReadConfig(manifest.Config.Digest)
 		if err != nil {
