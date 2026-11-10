@@ -220,29 +220,43 @@ func GetConfigSize(digest string) (int64, error) {
 	return info.Size(), nil
 }
 
+// verifyBlob checks that a blob's content still hashes to its name.
+func verifyBlob(kind, digest string) error {
+	f, err := os.Open(BlobPath(digest))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return fmt.Errorf("image corrupted: %s blob missing: %w", kind, err)
+		}
+		return fmt.Errorf("failed to open %s blob: %w", kind, err)
+	}
+	defer f.Close()
+
+	hash := sha256.New()
+	if _, err := io.Copy(hash, f); err != nil {
+		return fmt.Errorf("failed to hash %s blob: %w", kind, err)
+	}
+
+	if hex.EncodeToString(hash.Sum(nil)) != strings.TrimPrefix(digest, "sha256:") {
+		return fmt.Errorf("image corrupted: %s hash mismatch", kind)
+	}
+	return nil
+}
+
 func VerifyImage(ref string) error {
+	manifestDigest, err := resolveTag(ref)
+	if err != nil {
+		return err
+	}
+	if err := verifyBlob("manifest", manifestDigest); err != nil {
+		return err
+	}
+
 	manifest, err := ReadManifest(ref)
 	if err != nil {
 		return err
 	}
-
-	configFile, err := os.Open(BlobPath(manifest.Config.Digest))
-	if err != nil {
-		if os.IsNotExist(err) {
-			return fmt.Errorf("image corrupted: config blob missing: %w", err)
-		}
-		return fmt.Errorf("failed to open config blob: %w", err)
-	}
-	defer configFile.Close()
-
-	hash := sha256.New()
-	if _, err := io.Copy(hash, configFile); err != nil {
-		return fmt.Errorf("failed to hash config file: %w", err)
-	}
-
-	calculatedDigest := hex.EncodeToString(hash.Sum(nil))
-	if calculatedDigest != strings.TrimPrefix(manifest.Config.Digest, "sha256:") {
-		return fmt.Errorf("image corrupted: config hash mismatch")
+	if err := verifyBlob("config", manifest.Config.Digest); err != nil {
+		return err
 	}
 
 	config, err := ReadConfig(manifest.Config.Digest)

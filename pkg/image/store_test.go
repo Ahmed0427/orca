@@ -107,3 +107,22 @@ func TestRemoveImageWithSharedManifest(t *testing.T) {
 		t.Error("manifest blob not pruned after last tag removed")
 	}
 }
+
+func TestVerifyDetectsTamperedManifest(t *testing.T) {
+	setupStore(t)
+	ref := "docker.io/library/alpine:latest"
+	manifestDigest, configDigest := saveFakeImage(t, ref)
+
+	if err := VerifyImage(ref); err != nil {
+		t.Fatalf("fresh image failed verify: %v", err)
+	}
+	// still points at the valid config, so only the manifest hash check
+	// can notice the bytes changed
+	tampered := []byte(fmt.Sprintf(`{"config":{"digest":%q},"extra":1}`, configDigest))
+	if err := os.WriteFile(BlobPath(manifestDigest), tampered, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyImage(ref); err == nil {
+		t.Fatal("verify passed on tampered manifest")
+	}
+}
