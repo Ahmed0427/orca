@@ -28,6 +28,13 @@ cd orca
 make # go build
 ```
 
+## Testing
+
+```bash
+make test # unit tests, no root needed
+make e2e  # pulls busybox and runs real containers (asks for sudo)
+```
+
 ## Usage
 
 All commands require root. Run `orca` without arguments to see help.
