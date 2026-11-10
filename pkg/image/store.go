@@ -11,7 +11,8 @@ import (
 	"strings"
 )
 
-const BasePath = "/var/orca"
+// BasePath is a var (not const) so tests can point it at a temp dir.
+var BasePath = "/var/orca"
 
 func BlobPath(digest string) string  { return filepath.Join(BasePath, "blobs", digest) }
 func LayerPath(id string) string     { return filepath.Join(BasePath, "layers", id) }
