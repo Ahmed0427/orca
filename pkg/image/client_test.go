@@ -17,6 +17,8 @@ func TestParseImageTarget(t *testing.T) {
 		// shouldn't get it. Known issue, to be fixed separately.
 		{"localhost:5000/app", "localhost:5000", "library", "app", "latest"},
 		{"localhost:5000/app:dev", "localhost:5000", "library", "app", "dev"},
+		{"localhost/app", "localhost", "library", "app", "latest"},
+		{"my.app", "docker.io", "library", "my.app", "latest"},
 	}
 
 	for _, tt := range tests {

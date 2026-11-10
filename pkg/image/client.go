@@ -114,7 +114,8 @@ func ParseImageTarget(targetImage string) (registry, namespace, repo, tag string
 
 	parts := strings.Split(targetImage, "/")
 
-	if len(parts) > 0 && (strings.Contains(parts[0], ".") || strings.Contains(parts[0], ":")) {
+	if len(parts) > 1 && (strings.Contains(parts[0], ".") ||
+		strings.Contains(parts[0], ":") || parts[0] == "localhost") {
 		registry = parts[0]
 		parts = parts[1:]
 	} else {
