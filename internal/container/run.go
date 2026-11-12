@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ahmed0427/orca/pkg/image"
+	"github.com/ahmed0427/orca/internal/image"
 	"golang.org/x/sys/unix"
 )
 

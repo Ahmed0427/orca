@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/ahmed0427/orca/pkg/image"
+	"github.com/ahmed0427/orca/internal/image"
 )
 
 func ListContainers() ([]string, error) {

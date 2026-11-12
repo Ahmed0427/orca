@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ahmed0427/orca/pkg/progress"
+	"github.com/ahmed0427/orca/internal/progress"
 )
 
 func PullImage(target string) error {

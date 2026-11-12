@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ahmed0427/orca/pkg/image"
+	"github.com/ahmed0427/orca/internal/image"
 )
 
 func RemoveContainer(id string) error {
