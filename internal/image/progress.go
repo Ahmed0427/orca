@@ -1,4 +1,4 @@
-package progress
+package image
 
 import (
 	"fmt"

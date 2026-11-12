@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ahmed0427/orca/internal/progress"
 	"github.com/ahmed0427/orca/internal/registry"
 )
 
@@ -44,7 +43,7 @@ func PullImage(target string) error {
 		fmt.Sprintf("Digest: %s", manifestResult.Digest),
 		fmt.Sprintf("Status: Downloaded newer image for %s", fullRef),
 	}
-	mp := progress.NewMultiProgress(pre, post)
+	mp := NewMultiProgress(pre, post)
 
 	for _, l := range manifestResult.Manifest.Layers {
 		if !BlobExists(l.Digest) {
@@ -62,7 +61,7 @@ func PullImage(target string) error {
 			}
 			defer dst.Close()
 
-			proxy := progress.ProgressProxy{Task: task, Layout: mp, Writer: dst}
+			proxy := ProgressProxy{Task: task, Layout: mp, Writer: dst}
 			if err := client.DownloadLayer(task.ID, task.Total, proxy); err != nil {
 				return fmt.Errorf("failed to download layer %s: %w", task.ID, err)
 			}
