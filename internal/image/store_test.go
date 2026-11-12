@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// setupStore points the store at a fresh temp dir for one test.
 func setupStore(t *testing.T) {
 	t.Helper()
 	old := BasePath

@@ -226,7 +226,6 @@ func CleanupContainerNet(id string, portMap string) {
 			"--dport", hostPort,
 			"-j", portChain,
 		)
-		// flush and delete the custom port chain
 		_ = RunCmdSilent("iptables", "-t", "nat", "-F", portChain)
 		_ = RunCmdSilent("iptables", "-t", "nat", "-X", portChain)
 	}

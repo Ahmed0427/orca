@@ -45,7 +45,7 @@ func runCommand(args []string) {
 		},
 	}
 
-	userCmd := flags.Args()[1:] // everything after image becomes COMMAND
+	userCmd := flags.Args()[1:]
 	if err := container.RunImage(fullRef, userCmd, opts); err != nil {
 		log.Fatalf("run failed: %v", err)
 	}

@@ -84,7 +84,7 @@ func ExtractLayerTGZ(compressedStream io.Reader, targetDir string) error {
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory: %w", err)
 			}
-			_ = os.Remove(target) // remove old file if it exists
+			_ = os.Remove(target)
 			if err := os.Symlink(header.Linkname, target); err != nil {
 				return fmt.Errorf("failed to create symlink: %w", err)
 			}
@@ -94,7 +94,7 @@ func ExtractLayerTGZ(compressedStream io.Reader, targetDir string) error {
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory: %w", err)
 			}
-			_ = os.Remove(target) // remove old file if it exists
+			_ = os.Remove(target)
 			if err := os.Link(old, target); err != nil {
 				return fmt.Errorf("failed to create link from %s to %s: %w", old, target, err)
 			}

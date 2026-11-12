@@ -222,7 +222,6 @@ func (c *Client) GetManifest(reference string) (*ManifestResult, error) {
 	if len(manifest.Manifests) > 0 {
 		for _, m := range manifest.Manifests {
 			if m.Platform.Architecture == runtime.GOARCH && m.Platform.OS == runtime.GOOS {
-				// recursively call for the specific platform digest
 				return c.GetManifest(m.Digest)
 			}
 		}
@@ -245,7 +244,6 @@ func (c *Client) GetManifest(reference string) (*ManifestResult, error) {
 	}, nil
 }
 
-// GetConfig fetches the JSON image configuration.
 func (c *Client) GetConfig(digest string, size int64) (*ConfigBlob, []byte, error) {
 	req, err := c.NewRequest("GET", "/blobs/"+digest)
 	if err != nil {
@@ -287,7 +285,6 @@ func (c *Client) GetConfig(digest string, size int64) (*ConfigBlob, []byte, erro
 	return &conf, buf, nil
 }
 
-// DownloadLayer streams a compressed layer blob to the provided io.Writer.
 func (c *Client) DownloadLayer(digest string, expectedSize int64, dest io.Writer) error {
 	req, err := c.NewRequest("GET", "/blobs/"+digest)
 	if err != nil {

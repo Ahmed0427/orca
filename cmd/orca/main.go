@@ -40,7 +40,6 @@ func main() {
 		return
 	}
 
-	// user facing commands
 	switch cmd {
 	case "run":
 		runCommand(os.Args[2:])

@@ -218,7 +218,6 @@ func GetConfigSize(digest string) (int64, error) {
 	return info.Size(), nil
 }
 
-// verifyBlob checks that a blob's content still hashes to its name.
 func verifyBlob(kind, digest string) error {
 	f, err := os.Open(BlobPath(digest))
 	if err != nil {
