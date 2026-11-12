@@ -6,12 +6,13 @@ import (
 	"strings"
 
 	"github.com/ahmed0427/orca/internal/progress"
+	"github.com/ahmed0427/orca/internal/registry"
 )
 
 func PullImage(target string) error {
-	registry, namespace, repo, tag := ParseImageTarget(target)
+	host, namespace, repo, tag := registry.ParseImageTarget(target)
 
-	client, err := NewClient(registry, namespace, repo)
+	client, err := registry.NewClient(host, namespace, repo)
 	if err != nil {
 		return fmt.Errorf("failed to create client: %w", err)
 	}
@@ -21,7 +22,7 @@ func PullImage(target string) error {
 		return fmt.Errorf("failed to get manifest: %w", err)
 	}
 
-	fullRef := FullRef(registry, namespace, repo, tag)
+	fullRef := registry.FullRef(host, namespace, repo, tag)
 	if err := SaveManifest(fullRef, manifestResult.RawBytes); err != nil {
 		return fmt.Errorf("failed to write manifest: %w", err)
 	}

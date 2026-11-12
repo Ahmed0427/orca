@@ -9,6 +9,7 @@ import (
 
 	"github.com/ahmed0427/orca/internal/container"
 	"github.com/ahmed0427/orca/internal/image"
+	"github.com/ahmed0427/orca/internal/registry"
 )
 
 func rmCommand(args []string) {
@@ -38,8 +39,8 @@ func rmCommand(args []string) {
 	}
 
 	if !isValidHex(flags.Arg(0)) {
-		registry, namespace, repo, tag := image.ParseImageTarget(flags.Arg(0))
-		fullRef := image.FullRef(registry, namespace, repo, tag)
+		host, namespace, repo, tag := registry.ParseImageTarget(flags.Arg(0))
+		fullRef := registry.FullRef(host, namespace, repo, tag)
 		if err := image.RemoveImage(fullRef); err != nil {
 			log.Fatalf("remove image failed: %v", err)
 		}

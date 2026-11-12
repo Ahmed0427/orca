@@ -1,4 +1,4 @@
-package image
+package registry
 
 import (
 	"crypto/sha256"
@@ -11,12 +11,6 @@ import (
 	"runtime"
 	"strings"
 	"time"
-)
-
-const (
-	DefaultRegistry  = "docker.io"
-	DefaultNamespace = "library"
-	DefaultTag       = "latest"
 )
 
 var (
@@ -102,35 +96,6 @@ func ResolveRegistryURL(registry string) string {
 	default:
 		return "https://" + registry + "/v2/"
 	}
-}
-
-func ParseImageTarget(targetImage string) (registry, namespace, repo, tag string) {
-	tag = DefaultTag
-	colonIndex := strings.LastIndex(targetImage, ":")
-	if colonIndex != -1 && !strings.Contains(targetImage[colonIndex:], "/") {
-		tag = targetImage[colonIndex+1:]
-		targetImage = targetImage[:colonIndex]
-	}
-
-	parts := strings.Split(targetImage, "/")
-
-	if len(parts) > 1 && (strings.Contains(parts[0], ".") ||
-		strings.Contains(parts[0], ":") || parts[0] == "localhost") {
-		registry = parts[0]
-		parts = parts[1:]
-	} else {
-		registry = DefaultRegistry
-	}
-
-	if len(parts) == 1 {
-		namespace = DefaultNamespace
-		repo = parts[0]
-	} else {
-		namespace = strings.Join(parts[0:len(parts)-1], "/")
-		repo = parts[len(parts)-1]
-	}
-
-	return registry, namespace, repo, tag
 }
 
 func ParseAuthChallenge(header string) (realm, service string) {

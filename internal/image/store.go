@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/ahmed0427/orca/internal/registry"
 )
 
 // BasePath is a var (not const) so tests can point it at a temp dir.
@@ -25,10 +27,6 @@ func LayerExists(id string) bool     { return PathExists(LayerPath(id)) }
 func ContainerExists(id string) bool { return PathExists(ContainerPath(id)) }
 
 func LayerID(diffID string) string { return strings.TrimPrefix(diffID, "sha256:")[:12] }
-
-func FullRef(registry, namespace, repo, tag string) string {
-	return fmt.Sprintf("%s/%s/%s:%s", registry, namespace, repo, tag)
-}
 
 // tags.json maps image refs ("docker.io/library/alpine:latest") to the
 // digest of their manifest. The manifest itself is stored as a normal blob.
@@ -171,7 +169,7 @@ func SaveManifest(ref string, raw []byte) error {
 	return writeTags(tags)
 }
 
-func ReadManifest(ref string) (*ManifestResponse, error) {
+func ReadManifest(ref string) (*registry.ManifestResponse, error) {
 	digest, err := resolveTag(ref)
 	if err != nil {
 		return nil, err
@@ -180,7 +178,7 @@ func ReadManifest(ref string) (*ManifestResponse, error) {
 	if err != nil {
 		return nil, fmt.Errorf("image corrupted: manifest blob missing: %w", err)
 	}
-	manifest := &ManifestResponse{}
+	manifest := &registry.ManifestResponse{}
 	if err := json.Unmarshal(manifestBytes, manifest); err != nil {
 		return nil, fmt.Errorf("image corrupted: invalid manifest JSON: %w", err)
 	}
@@ -200,12 +198,12 @@ func GetManifestSize(ref string) (int64, error) {
 	return info.Size(), nil
 }
 
-func ReadConfig(digest string) (*ConfigBlob, error) {
+func ReadConfig(digest string) (*registry.ConfigBlob, error) {
 	configBytes, err := os.ReadFile(BlobPath(digest))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
-	config := &ConfigBlob{}
+	config := &registry.ConfigBlob{}
 	if err := json.Unmarshal(configBytes, config); err != nil {
 		return nil, fmt.Errorf("image corrupted: invalid config JSON: %w", err)
 	}

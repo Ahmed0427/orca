@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/ahmed0427/orca/internal/image"
+	"github.com/ahmed0427/orca/internal/registry"
 	"golang.org/x/sys/unix"
 )
 
@@ -352,7 +353,7 @@ func CreateContainerDir() (string, error) {
 	return id, nil
 }
 
-func MountOverlay(id, tag string, cfg *image.ConfigBlob) error {
+func MountOverlay(id, tag string, cfg *registry.ConfigBlob) error {
 	var lowers []string
 	for _, diffID := range cfg.Rootfs.DiffIds {
 		layerID := image.LayerID(diffID)
