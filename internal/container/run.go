@@ -48,10 +48,10 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 	return cmd
 }
 
-func RunImage(img *image.Image, userCmd []string, opts RunOptions) error {
+func RunImage(img *image.Image, userCmd []string, opts RunOptions) (*Container, error) {
 	id, err := CreateContainerDir()
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	var success bool
@@ -62,7 +62,7 @@ func RunImage(img *image.Image, userCmd []string, opts RunOptions) error {
 	}()
 
 	if err := MountOverlay(id, img); err != nil {
-		return err
+		return nil, err
 	}
 
 	cmd := img.Config.Config.Cmd
@@ -81,16 +81,16 @@ func RunImage(img *image.Image, userCmd []string, opts RunOptions) error {
 		CreatedAt: time.Now(),
 	}
 	if err := c.save(); err != nil {
-		return err
+		return nil, err
 	}
 
 	success = true
 	CreateContainerNet(c)
 
 	if opts.Detach {
-		return StartDetached(c)
+		return c, StartDetached(c)
 	}
-	return StartAttached(c)
+	return c, StartAttached(c)
 }
 
 func StartAttached(c *Container) error {
@@ -128,6 +128,10 @@ func (c *Container) wait(cmd *exec.Cmd) error {
 	if err := cmd.Wait(); err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok {
 			code = exitErr.ExitCode()
+			// killed by a signal: report 128+signal, like a shell does
+			if ws, ok := exitErr.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+				code = 128 + int(ws.Signal())
+			}
 		} else {
 			code = 1
 		}

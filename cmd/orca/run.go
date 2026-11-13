@@ -48,7 +48,11 @@ func runCommand(args []string) {
 	if err != nil {
 		log.Fatalf("run failed: %v", err)
 	}
-	if err := container.RunImage(img, userCmd, opts); err != nil {
+	c, err := container.RunImage(img, userCmd, opts)
+	if err != nil {
 		log.Fatalf("run failed: %v", err)
+	}
+	if c.ExitCode != nil && *c.ExitCode != 0 {
+		os.Exit(*c.ExitCode)
 	}
 }

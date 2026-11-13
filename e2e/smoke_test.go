@@ -6,6 +6,7 @@ package e2e
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -87,5 +88,14 @@ func TestRunEcho(t *testing.T) {
 	out := orca(t, "run", testImage, "echo", "hello from orca")
 	if !strings.Contains(out, "hello from orca") {
 		t.Errorf("unexpected output:\n%s", out)
+	}
+}
+
+func TestRunExitCode(t *testing.T) {
+	removeNewContainers(t)
+	err := exec.Command(orcaBin, "run", testImage, "sh", "-c", "exit 3").Run()
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 3 {
+		t.Errorf("orca run exited with %v, want exit status 3", err)
 	}
 }
