@@ -49,6 +49,7 @@ type Manifest struct {
 type Config struct {
 	Architecture string `json:"architecture"`
 	Config       struct {
+		Entrypoint []string `json:"Entrypoint"`
 		Cmd        []string `json:"Cmd"`
 		Env        []string `json:"Env"`
 		WorkingDir string   `json:"WorkingDir"`

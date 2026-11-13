@@ -18,9 +18,12 @@ import (
 
 const testImage = "busybox:musl"
 
+// realImage sets Entrypoint, WorkingDir and User, like most real images.
+const realImage = "haproxy:3.2-alpine"
+
 var orcaBin string
 
-// TestMain runs once before all tests: check root, pull the image.
+// TestMain runs once before all tests: check root, pull the images.
 func TestMain(m *testing.M) {
 	if os.Geteuid() != 0 {
 		fmt.Println("e2e tests need root, skipping")
@@ -31,9 +34,11 @@ func TestMain(m *testing.M) {
 		fmt.Println("ORCA_BIN not set (use `make e2e`)")
 		os.Exit(1)
 	}
-	if out, err := exec.Command(orcaBin, "pull", testImage).CombinedOutput(); err != nil {
-		fmt.Printf("pull failed: %v\n%s", err, out)
-		os.Exit(1)
+	for _, img := range []string{testImage, realImage} {
+		if out, err := exec.Command(orcaBin, "pull", img).CombinedOutput(); err != nil {
+			fmt.Printf("pull %s failed: %v\n%s", img, err, out)
+			os.Exit(1)
+		}
 	}
 	os.Exit(m.Run())
 }
@@ -182,5 +187,13 @@ func TestRunMissingCommandFailsClearly(t *testing.T) {
 	}
 	if !strings.Contains(string(out), `command "no-such-command" not found`) {
 		t.Errorf("unclear error:\n%s", out)
+	}
+}
+
+// haproxy's entrypoint puts "haproxy" in front of arguments starting with "-".
+func TestRunUsesEntrypoint(t *testing.T) {
+	removeNewContainers(t)
+	if out := orca(t, "run", realImage, "-v"); !strings.Contains(out, "HAProxy version") {
+		t.Errorf("entrypoint didn't run:\n%s", out)
 	}
 }

@@ -73,7 +73,7 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 	c := &Container{
 		ID:        id,
 		Image:     img.Ref,
-		Cmd:       argv(nil, img.Config.Config.Cmd, cmd),
+		Cmd:       argv(img.Config.Config.Entrypoint, img.Config.Config.Cmd, cmd),
 		Env:       env,
 		Ports:     opts.Ports,
 		Limits:    opts.Limits,
