@@ -19,10 +19,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-type RunOptions struct {
-	Detach  bool
-	PortMap string
-	Limits  Limits
+type Options struct {
+	Ports  string // "hostPort:containerPort"
+	Limits Limits
 }
 
 var (
@@ -50,7 +49,9 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 	return cmd
 }
 
-func RunImage(img *image.Image, userCmd []string, opts RunOptions) (*Container, error) {
+// Create prepares a container from img: its folder, filesystem, saved
+// state and network. cmd overrides the image's default command.
+func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 	id, err := CreateContainerDir()
 	if err != nil {
 		return nil, err
@@ -67,9 +68,8 @@ func RunImage(img *image.Image, userCmd []string, opts RunOptions) (*Container, 
 		return nil, err
 	}
 
-	cmd := img.Config.Config.Cmd
-	if len(userCmd) > 0 {
-		cmd = userCmd
+	if len(cmd) == 0 {
+		cmd = img.Config.Config.Cmd
 	}
 	env := append(img.Config.Config.Env, "TERM="+os.Getenv("TERM"))
 
@@ -78,7 +78,7 @@ func RunImage(img *image.Image, userCmd []string, opts RunOptions) (*Container, 
 		Image:     img.Ref,
 		Cmd:       cmd,
 		Env:       env,
-		Ports:     opts.PortMap,
+		Ports:     opts.Ports,
 		Limits:    opts.Limits,
 		CreatedAt: time.Now(),
 	}
@@ -86,16 +86,21 @@ func RunImage(img *image.Image, userCmd []string, opts RunOptions) (*Container, 
 		return nil, err
 	}
 
-	success = true
 	c.IP = DefaultBridge.Attach(c.ID, c.Ports).IP
 	if err := c.save(); err != nil {
 		return nil, err
 	}
+	success = true
+	return c, nil
+}
 
-	if opts.Detach {
-		return c, StartDetached(c)
+// Start runs the container. Attached, it returns when the container
+// exits; detached, it returns once the container is running.
+func (c *Container) Start(detach bool) error {
+	if detach {
+		return StartDetached(c)
 	}
-	return c, StartAttached(c)
+	return StartAttached(c)
 }
 
 // start launches the container's first process and saves its host PID.

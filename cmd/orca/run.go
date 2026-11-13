@@ -33,9 +33,8 @@ func runCommand(args []string) {
 
 	fullRef := parseRef(flags.Arg(0)).String()
 
-	opts := container.RunOptions{
-		Detach:  *detach,
-		PortMap: *portMap,
+	opts := container.Options{
+		Ports: *portMap,
 		Limits: container.Limits{
 			Memory: *memory,
 			CPU:    *cpu,
@@ -48,8 +47,11 @@ func runCommand(args []string) {
 	if err != nil {
 		log.Fatalf("run failed: %v", err)
 	}
-	c, err := container.RunImage(img, userCmd, opts)
+	c, err := container.Create(img, userCmd, opts)
 	if err != nil {
+		log.Fatalf("run failed: %v", err)
+	}
+	if err := c.Start(*detach); err != nil {
 		log.Fatalf("run failed: %v", err)
 	}
 	if c.ExitCode != nil && *c.ExitCode != 0 {
