@@ -3,7 +3,6 @@ package image
 import (
 	"fmt"
 	"io"
-	"os"
 	"strings"
 )
 
@@ -83,7 +82,6 @@ func (mp *MultiProgress) Render() {
 	}
 
 	fmt.Print(sb.String())
-	os.Stdout.Sync()
 
 	mp.linesRendered = currentLines
 }

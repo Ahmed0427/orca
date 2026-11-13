@@ -61,13 +61,12 @@ func (s *Store) Pull(ref registry.Reference) error {
 			if err != nil {
 				return fmt.Errorf("failed to create layer file: %w", err)
 			}
-			defer dst.Close()
-
 			proxy := ProgressProxy{Task: task, Layout: mp, Writer: dst}
 			if err := client.Blob(task.ID, task.Total, proxy); err != nil {
+				dst.Close()
 				return fmt.Errorf("failed to download layer %s: %w", task.ID, err)
 			}
-			return nil
+			return dst.Close()
 		}()
 		if err != nil {
 			return err

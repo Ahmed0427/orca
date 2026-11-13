@@ -78,7 +78,9 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 				f.Close()
 				return fmt.Errorf("failed to copy file contents: %w", err)
 			}
-			f.Close()
+			if err := f.Close(); err != nil {
+				return fmt.Errorf("failed to write file: %w", err)
+			}
 
 		case tar.TypeSymlink:
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {

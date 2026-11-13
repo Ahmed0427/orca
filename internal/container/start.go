@@ -142,7 +142,7 @@ func (c *Container) runAttached() error {
 	defer signal.Stop(sigChan)
 	go func() {
 		for sig := range sigChan {
-			exeCmd.Process.Signal(sig)
+			_ = exeCmd.Process.Signal(sig) // fails only if it has just exited
 		}
 	}()
 
@@ -198,10 +198,9 @@ func (c *Container) runDetached() error {
 		return err
 	}
 	readyW.Close()
-	shimCmd.Process.Release()
 
 	// returns once the shim closes fd 3 (container started) or exits
-	io.Copy(io.Discard, ready)
+	_, _ = io.Copy(io.Discard, ready)
 
 	fmt.Println(c.ID)
 	return nil

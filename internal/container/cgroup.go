@@ -116,7 +116,7 @@ func (g *cgroup) waitEmpty(timeout time.Duration) error {
 			return err
 		}
 		if fds[0].Revents&unix.POLLIN != 0 {
-			unix.Read(fd, buf) // drain the event
+			_, _ = unix.Read(fd, buf) // drain the event; we re-read the file anyway
 		}
 	}
 }
