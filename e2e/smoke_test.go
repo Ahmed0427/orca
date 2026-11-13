@@ -211,3 +211,8 @@ func TestRunKeepsFileOwners(t *testing.T) {
 		t.Errorf("/var/lib/haproxy owner = %q, want haproxy", out)
 	}
 }
+
+func TestRunHasDevNull(t *testing.T) {
+	removeNewContainers(t)
+	orca(t, "run", testImage, "sh", "-c", "test -c /dev/null && echo hi > /dev/null")
+}

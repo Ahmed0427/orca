@@ -30,6 +30,14 @@ An image is a stack of read-only layer folders. OverlayFS shows them merged as o
 
 **Where in orca:** `mountOverlay` in `start.go`; `Image.LayerDirs` gives the order (top layer first); `unpack.go` turns image whiteouts (`.wh.name` files) into overlay whiteouts.
 
+## Device nodes and /dev
+
+A device node is a special file that stands for a driver, not data. Its type (`c` for character) and two numbers (major, minor) pick the driver: `1,3` is `/dev/null`, `1,9` is `/dev/urandom`. `mknod` creates one anywhere; whoever can open it talks to that driver.
+
+So a container must not see the host's `/dev`: `/dev/sda` there is the whole disk. Orca mounts an empty tmpfs (a filesystem in RAM) on the container's `/dev` and creates only harmless nodes: `null`, `zero`, `full`, `random`, `urandom`, `tty`, plus `fd`, `stdin`, `stdout`, `stderr` links into `/proc/self/fd`.
+
+**Where in orca:** `mountDev` in `init.go`.
+
 ## cgroups v2: what a process can use
 
 A cgroup is a folder under `/sys/fs/cgroup`. The processes listed in its `cgroup.procs` share the limits written in its files (`memory.max`, `cpu.max`, `pids.max`). A child process starts in its parent's cgroup, so a container can't escape its limits. Two files make cleanup easy: writing `1` to `cgroup.kill` kills every process inside, and `cgroup.events` says `populated 0` once it's empty.

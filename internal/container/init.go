@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 func Init(id string) error {
@@ -29,6 +31,10 @@ func Init(id string) error {
 
 	if err := syscall.Mount("proc", "/proc", "proc", 0, ""); err != nil {
 		return fmt.Errorf("failed to mount procfs: %w", err)
+	}
+
+	if err := mountDev(); err != nil {
+		return err
 	}
 
 	resolvConf := "/etc/resolv.conf"
@@ -68,6 +74,44 @@ func changeRoot(newRoot string) error {
 	}
 	if err := syscall.Chdir("/"); err != nil {
 		return fmt.Errorf("chdir after chroot failed: %w", err)
+	}
+	return nil
+}
+
+// mountDev gives the container its own /dev with only harmless devices.
+// The image's /dev is usually empty, so without this /dev/null is missing
+// and "> /dev/null" creates a plain file.
+func mountDev() error {
+	if err := os.MkdirAll("/dev", 0755); err != nil {
+		return err
+	}
+	if err := unix.Mount("tmpfs", "/dev", "tmpfs", unix.MS_NOSUID, "mode=755,size=64m"); err != nil {
+		return fmt.Errorf("failed to mount /dev: %w", err)
+	}
+	devices := []struct {
+		name         string
+		major, minor uint32
+	}{
+		{"null", 1, 3}, {"zero", 1, 5}, {"full", 1, 7},
+		{"random", 1, 8}, {"urandom", 1, 9}, {"tty", 5, 0},
+	}
+	for _, d := range devices {
+		path := "/dev/" + d.name
+		if err := unix.Mknod(path, unix.S_IFCHR, int(unix.Mkdev(d.major, d.minor))); err != nil {
+			return fmt.Errorf("failed to create %s: %w", path, err)
+		}
+		if err := os.Chmod(path, 0666); err != nil {
+			return err
+		}
+	}
+	links := map[string]string{
+		"fd": "/proc/self/fd", "stdin": "/proc/self/fd/0",
+		"stdout": "/proc/self/fd/1", "stderr": "/proc/self/fd/2",
+	}
+	for name, target := range links {
+		if err := os.Symlink(target, "/dev/"+name); err != nil {
+			return err
+		}
 	}
 	return nil
 }
