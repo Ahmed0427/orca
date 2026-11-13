@@ -233,18 +233,9 @@ func (e *Endpoint) Detach() {
 	}
 }
 
+// Teardown removes the bridge and orca's iptables rules. Containers
+// must be removed first; each one deletes its own namespace and veth.
 func (br Bridge) Teardown() {
-	entries, _ := os.ReadDir("/var/run/netns")
-	for _, e := range entries {
-		ns := e.Name()
-		if ns == "default" {
-			continue
-		}
-		vethHost := fmt.Sprintf("veth-%s", ns[:min(8, len(ns))])
-		_ = RunCmdSilent("ip", "link", "del", vethHost)
-		_ = RunCmdSilent("ip", "netns", "del", ns)
-	}
-
 	b := br.Name
 
 	_ = RunCmdSilent("iptables",
