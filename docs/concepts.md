@@ -36,6 +36,8 @@ A device node is a special file that stands for a driver, not data. Its type (`c
 
 So a container must not see the host's `/dev`: `/dev/sda` there is the whole disk. Orca mounts an empty tmpfs (a filesystem in RAM) on the container's `/dev` and creates only harmless nodes: `null`, `zero`, `full`, `random`, `urandom`, `tty`, plus `fd`, `stdin`, `stdout`, `stderr` links into `/proc/self/fd`.
 
+Two more filesystems go inside it. `devpts` on `/dev/pts` makes terminals (ptys) for programs like `ssh` or `script`; `newinstance` keeps them apart from the host's. A tmpfs on `/dev/shm` is where programs share memory.
+
 **Where in orca:** `mountDev` in `init.go`.
 
 ## cgroups v2: what a process can use

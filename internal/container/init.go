@@ -104,9 +104,26 @@ func mountDev() error {
 			return err
 		}
 	}
+	mounts := []struct {
+		path, fstype, data string
+		flags              uintptr
+	}{
+		// newinstance: the container's terminals are separate from the host's
+		{"/dev/pts", "devpts", "newinstance,ptmxmode=0666,mode=0620,gid=5", unix.MS_NOSUID | unix.MS_NOEXEC},
+		{"/dev/shm", "tmpfs", "mode=1777,size=64m", unix.MS_NOSUID | unix.MS_NODEV | unix.MS_NOEXEC},
+	}
+	for _, m := range mounts {
+		if err := os.Mkdir(m.path, 0755); err != nil {
+			return err
+		}
+		if err := unix.Mount(m.fstype, m.path, m.fstype, m.flags, m.data); err != nil {
+			return fmt.Errorf("failed to mount %s: %w", m.path, err)
+		}
+	}
 	links := map[string]string{
 		"fd": "/proc/self/fd", "stdin": "/proc/self/fd/0",
 		"stdout": "/proc/self/fd/1", "stderr": "/proc/self/fd/2",
+		"ptmx": "pts/ptmx",
 	}
 	for name, target := range links {
 		if err := os.Symlink(target, "/dev/"+name); err != nil {

@@ -216,3 +216,8 @@ func TestRunHasDevNull(t *testing.T) {
 	removeNewContainers(t)
 	orca(t, "run", testImage, "sh", "-c", "test -c /dev/null && echo hi > /dev/null")
 }
+
+func TestRunHasDevptsAndShm(t *testing.T) {
+	removeNewContainers(t)
+	orca(t, "run", testImage, "sh", "-c", "grep -q ' /dev/pts devpts ' /proc/mounts && touch /dev/shm/x")
+}
