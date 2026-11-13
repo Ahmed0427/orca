@@ -1,6 +1,7 @@
 package container
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -12,18 +13,17 @@ import (
 type user struct {
 	uid, gid int
 	groups   []int // other groups that list the user in /etc/group
+	home     string
 }
 
 // resolveUser turns an image's User ("name", "uid", "name:group",
 // "uid:gid"…) into numbers, using the contents of the container's
 // /etc/passwd and /etc/group. Without a group, a listed user gets its
 // primary group from passwd, and an unlisted uid gets group 0, like Docker.
+// No User means root.
 func resolveUser(spec, passwd, group string) (user, error) {
-	var u user
-	if spec == "" {
-		return u, nil
-	}
-	userPart, groupPart, hasGroup := strings.Cut(spec, ":")
+	u := user{home: "/"}
+	userPart, groupPart, hasGroup := strings.Cut(cmp.Or(spec, "0"), ":")
 	uid, fields, err := lookupID(userPart, passwd)
 	if err != nil {
 		return u, fmt.Errorf("user %q: %w", userPart, err)
@@ -41,6 +41,9 @@ func resolveUser(spec, passwd, group string) (user, error) {
 	if fields != nil {
 		if u.groups, err = memberOf(fields[0], group); err != nil {
 			return u, err
+		}
+		if len(fields) > 5 {
+			u.home = fields[5]
 		}
 	}
 	return u, nil

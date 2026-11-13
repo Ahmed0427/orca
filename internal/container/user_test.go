@@ -57,3 +57,16 @@ func TestResolveUserGroups(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveUserHome(t *testing.T) {
+	const passwd = "root:x:0:0:root:/root:/bin/sh\nhaproxy:x:99:98::/var/lib/haproxy:/sbin/nologin\n"
+	for spec, want := range map[string]string{"": "/root", "haproxy": "/var/lib/haproxy", "1000": "/"} {
+		u, err := resolveUser(spec, passwd, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u.home != want {
+			t.Errorf("resolveUser(%q).home = %q, want %q", spec, u.home, want)
+		}
+	}
+}

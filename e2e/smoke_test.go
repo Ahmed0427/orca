@@ -228,3 +228,10 @@ func TestRunAsImageUser(t *testing.T) {
 		t.Errorf("user = %q, want haproxy", out)
 	}
 }
+
+func TestRunSetsHome(t *testing.T) {
+	removeNewContainers(t)
+	if out := orca(t, "run", realImage, "sh", "-c", "echo $HOME"); strings.TrimSpace(out) != "/var/lib/haproxy" {
+		t.Errorf("HOME = %q, want /var/lib/haproxy", out)
+	}
+}

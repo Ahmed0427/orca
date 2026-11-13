@@ -54,6 +54,10 @@ func newIsolatedCmd(id string) *exec.Cmd {
 	return cmd
 }
 
+func hasEnv(env []string, key string) bool {
+	return slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, key+"=") })
+}
+
 // defaultPath is Docker's PATH for images that don't set one.
 const defaultPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -73,7 +77,7 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 	}()
 
 	env := slices.Clone(img.Config.Config.Env)
-	if !slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "PATH=") }) {
+	if !hasEnv(env, "PATH") {
 		env = append(env, "PATH="+defaultPath)
 	}
 	env = append(env, "TERM="+os.Getenv("TERM"))

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 
@@ -54,8 +55,13 @@ func Init(id string) error {
 	if len(c.Cmd) == 0 {
 		return errors.New("no command given and the image has no default command")
 	}
-	if err := switchUser(c.User); err != nil {
+	u, err := switchUser(c.User)
+	if err != nil {
 		return err
+	}
+	env := append(slices.Clone(c.Env), "HOSTNAME="+c.ID)
+	if !hasEnv(env, "HOME") {
+		env = append(env, "HOME="+u.home)
 	}
 	for _, kv := range c.Env {
 		if p, ok := strings.CutPrefix(kv, "PATH="); ok {
@@ -69,35 +75,35 @@ func Init(id string) error {
 	if err != nil {
 		return fmt.Errorf("command %q not found in the container", c.Cmd[0])
 	}
-	return syscall.Exec(path, c.Cmd, append(c.Env, "HOSTNAME="+c.ID))
+	return syscall.Exec(path, c.Cmd, env)
 }
 
 // switchUser drops root for the image's user. Init calls it last,
 // because mounting and writing files above need root.
-func switchUser(spec string) error {
+func switchUser(spec string) (user, error) {
 	passwd, err := readIfExists("/etc/passwd")
 	if err != nil {
-		return err
+		return user{}, err
 	}
 	group, err := readIfExists("/etc/group")
 	if err != nil {
-		return err
+		return user{}, err
 	}
 	u, err := resolveUser(spec, passwd, group)
 	if err != nil {
-		return err
+		return user{}, err
 	}
 	// replaces the supplementary groups orca inherited from the host
 	if err := syscall.Setgroups(u.groups); err != nil {
-		return fmt.Errorf("failed to set groups: %w", err)
+		return user{}, fmt.Errorf("failed to set groups: %w", err)
 	}
 	if err := syscall.Setgid(u.gid); err != nil {
-		return fmt.Errorf("failed to set group: %w", err)
+		return user{}, fmt.Errorf("failed to set group: %w", err)
 	}
 	if err := syscall.Setuid(u.uid); err != nil {
-		return fmt.Errorf("failed to set user: %w", err)
+		return user{}, fmt.Errorf("failed to set user: %w", err)
 	}
-	return nil
+	return u, nil
 }
 
 // readIfExists returns "" for a missing file: images without /etc/passwd
