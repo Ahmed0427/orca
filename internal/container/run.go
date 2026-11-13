@@ -104,6 +104,10 @@ func StartAttached(c *Container) error {
 	if err := exeCmd.Start(); err != nil {
 		return fmt.Errorf("start container: %w", err)
 	}
+	c.Pid = exeCmd.Process.Pid
+	if err := c.save(); err != nil {
+		return err
+	}
 
 	// Apply cgroups from host using the child's host PID
 	if err := SetupCgroups(c.ID, c.Limits, exeCmd.Process.Pid); err != nil {
@@ -204,6 +208,10 @@ func RunShim(id string) error {
 	exeCmd.Stderr = outLog
 
 	if err := exeCmd.Start(); err != nil {
+		return err
+	}
+	c.Pid = exeCmd.Process.Pid
+	if err := c.save(); err != nil {
 		return err
 	}
 

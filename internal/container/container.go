@@ -20,6 +20,7 @@ type Container struct {
 	Ports     string
 	Limits    CgroupSpecs
 	CreatedAt time.Time
+	Pid       int  // host PID of the container's first process
 	ExitCode  *int // nil while running
 }
 

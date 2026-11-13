@@ -19,13 +19,6 @@ func RemoveContainer(id string) error {
 	cgroupPath := filepath.Join(CgroupRoot, "orca", id)
 	parentCgroupProcs := filepath.Join(CgroupRoot, "orca", "cgroup.procs")
 
-	if pidBytes, err := os.ReadFile(filepath.Join(containerPath, "container.pid")); err == nil {
-		if pid, _ := strconv.Atoi(strings.TrimSpace(string(pidBytes))); pid > 0 {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
-			EnsureTerminated(pid)
-		}
-	}
-
 	procTarget := filepath.Join(rootDir, "proc")
 	if err := syscall.Unmount(procTarget, syscall.MNT_DETACH); err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.EINVAL) {
@@ -76,14 +69,4 @@ func RemoveContainer(id string) error {
 	}
 
 	return nil
-}
-
-func EnsureTerminated(pid int) {
-	for i := 0; i < 25; i++ {
-		err := syscall.Kill(pid, 0)
-		if err == syscall.ESRCH {
-			return // ESRCH means the process is completely dead and gone
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
 }

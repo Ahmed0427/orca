@@ -5,16 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"syscall"
 )
 
 func Init(id string) error {
-	stateDir := Path(id)
-
-	pidPath := filepath.Join(stateDir, "container.pid")
-	os.WriteFile(pidPath, []byte(strconv.Itoa(os.Getpid())), 0644)
-
 	c, err := Load(id)
 	if err != nil {
 		return err
