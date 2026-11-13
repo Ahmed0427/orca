@@ -68,15 +68,12 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 		}
 	}()
 
-	if len(cmd) == 0 {
-		cmd = img.Config.Config.Cmd
-	}
 	env := append(slices.Clone(img.Config.Config.Env), "TERM="+os.Getenv("TERM"))
 
 	c := &Container{
 		ID:        id,
 		Image:     img.Ref,
-		Cmd:       cmd,
+		Cmd:       argv(nil, img.Config.Config.Cmd, cmd),
 		Env:       env,
 		Ports:     opts.Ports,
 		Limits:    opts.Limits,
@@ -95,6 +92,16 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 	}
 	success = true
 	return c, nil
+}
+
+// argv follows Docker's rule: the user's command replaces the image's
+// Cmd, and the image's Entrypoint, if any, runs in front of either.
+func argv(entrypoint, imageCmd, userCmd []string) []string {
+	cmd := imageCmd
+	if len(userCmd) > 0 {
+		cmd = userCmd
+	}
+	return append(slices.Clone(entrypoint), cmd...)
 }
 
 // Start runs the container. Attached, it returns when the container
