@@ -31,11 +31,11 @@ func RemoveContainer(id string) error {
 		}
 	}
 
-	var ports string
+	endpoint := &Endpoint{ContainerID: id}
 	if c, err := Load(id); err == nil {
-		ports = c.Ports
+		endpoint = c.endpoint()
 	}
-	CleanupContainerNet(id, ports)
+	endpoint.Detach()
 
 	if err := os.RemoveAll(containerPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove container directory: %w", err)

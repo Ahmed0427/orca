@@ -18,6 +18,7 @@ type Container struct {
 	Cmd       []string
 	Env       []string
 	Ports     string
+	IP        string
 	Limits    Limits
 	CreatedAt time.Time
 	Pid       int  // host PID of the container's first process
@@ -33,6 +34,10 @@ func (c *Container) Status() string {
 
 func (c *Container) dir() string    { return Path(c.ID) }
 func (c *Container) rootfs() string { return filepath.Join(c.dir(), "root") }
+
+func (c *Container) endpoint() *Endpoint {
+	return &Endpoint{ContainerID: c.ID, IP: c.IP, Ports: c.Ports}
+}
 
 func (c *Container) save() error {
 	b, err := json.MarshalIndent(c, "", "  ")

@@ -38,15 +38,27 @@ func RunCmdSilent(name string, args ...string) error {
 	return cmd.Run()
 }
 
-func CreateContainerNet(c *Container) {
-	id := c.ID
+// Endpoint is one container's plug into the bridge: a veth pair whose
+// inner end is eth0 inside the container's network namespace.
+type Endpoint struct {
+	ContainerID string
+	IP          string
+	Ports       string
+}
 
-	DefaultBridge.Ensure()
-
-	name := id
+func (e *Endpoint) netns() string {
+	id := e.ContainerID
 	if len(id) > 8 {
-		name = id[len(id)-8:]
+		return id[len(id)-8:]
 	}
+	return id
+}
+
+func (br Bridge) Attach(id, ports string) *Endpoint {
+	br.Ensure()
+
+	e := &Endpoint{ContainerID: id, Ports: ports}
+	name := e.netns()
 
 	RunCmd("ip", "netns", "add", name)
 
@@ -58,13 +70,12 @@ func CreateContainerNet(c *Container) {
 	RunCmd("ip", "link", "set", peerVeth, "netns", name)
 	RunCmd("ip", "netns", "exec", name, "ip", "link", "set", peerVeth, "name", "eth0")
 
-	RunCmd("ip", "link", "set", hostVeth, "master", DefaultBridge.Name)
+	RunCmd("ip", "link", "set", hostVeth, "master", br.Name)
 	RunCmd("ip", "link", "set", hostVeth, "up")
 
 	ip := AllocateIP()
-
-	// strip CIDR mask before generating port maps
-	SetupPortMapping(strings.Split(ip, "/")[0], c.Ports)
+	e.IP = strings.Split(ip, "/")[0]
+	SetupPortMapping(e.IP, ports)
 
 	RunCmd("ip", "netns", "exec", name,
 		"ip", "addr", "add", ip, "dev", "eth0")
@@ -75,10 +86,11 @@ func CreateContainerNet(c *Container) {
 	RunCmd("ip", "netns", "exec", name,
 		"ip", "link", "set", "lo", "up")
 
-	gateway := strings.Split(DefaultBridge.IP, "/")[0]
+	gateway := strings.Split(br.IP, "/")[0]
 
 	RunCmd("ip", "netns", "exec", name,
 		"ip", "route", "add", "default", "via", gateway)
+	return e
 }
 
 func (br Bridge) Ensure() {
@@ -206,11 +218,9 @@ func AllocateIP() string {
 	return ""
 }
 
-func CleanupContainerNet(id string, portMap string) {
-	name := id
-	if len(id) > 8 {
-		name = id[len(id)-8:]
-	}
+func (e *Endpoint) Detach() {
+	name := e.netns()
+	portMap := e.Ports
 	vethHost := fmt.Sprintf("veth-%s", name)
 	_ = RunCmdSilent("ip", "link", "del", vethHost)
 	_ = RunCmdSilent("ip", "netns", "del", name)
