@@ -73,7 +73,7 @@ func Init(id string) error {
 	}
 	path, err := exec.LookPath(c.Cmd[0])
 	if err != nil {
-		return fmt.Errorf("command %q not found in the container", c.Cmd[0])
+		return fmt.Errorf("command %q not found in the container: %w", c.Cmd[0], err)
 	}
 	return syscall.Exec(path, c.Cmd, env)
 }
