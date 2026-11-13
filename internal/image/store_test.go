@@ -33,7 +33,7 @@ func saveFakeImage(t *testing.T, s *Store, ref string) (manifestDigest, configDi
 	if err := os.WriteFile(s.blobPath(configDigest), config, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(s.LayerPath(LayerID(diffID)), 0755); err != nil {
+	if err := os.MkdirAll(s.layerPath(LayerID(diffID)), 0755); err != nil {
 		t.Fatal(err)
 	}
 	manifest := []byte(fmt.Sprintf(`{"config":{"digest":%q}}`, configDigest))
@@ -51,7 +51,7 @@ func TestSaveAndReadManifest(t *testing.T) {
 	if !s.blobExists(manifestDigest) {
 		t.Fatalf("manifest not stored as blob %s", manifestDigest)
 	}
-	m, err := s.ReadManifest(ref)
+	m, err := s.readManifest(ref)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestSaveAndReadManifest(t *testing.T) {
 
 func TestReadManifestUnknownRef(t *testing.T) {
 	s := setupStore(t)
-	if _, err := s.ReadManifest("docker.io/library/nope:latest"); err == nil {
+	if _, err := s.readManifest("docker.io/library/nope:latest"); err == nil {
 		t.Fatal("expected error for unknown ref")
 	}
 }
@@ -95,7 +95,7 @@ func TestRemoveImageWithSharedManifest(t *testing.T) {
 	if err := s.Remove("docker.io/library/alpine:latest"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ReadManifest("docker.io/library/alpine:3"); err != nil {
+	if _, err := s.readManifest("docker.io/library/alpine:3"); err != nil {
 		t.Fatalf("other tag broken after remove: %v", err)
 	}
 

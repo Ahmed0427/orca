@@ -20,11 +20,11 @@ type Store struct {
 }
 
 func (s *Store) blobPath(digest string) string { return filepath.Join(s.root, "blobs", digest) }
-func (s *Store) LayerPath(id string) string    { return filepath.Join(s.root, "layers", id) }
+func (s *Store) layerPath(id string) string    { return filepath.Join(s.root, "layers", id) }
 
 func PathExists(path string) bool              { _, err := os.Stat(path); return err == nil }
 func (s *Store) blobExists(digest string) bool { return PathExists(s.blobPath(digest)) }
-func (s *Store) layerExists(id string) bool    { return PathExists(s.LayerPath(id)) }
+func (s *Store) layerExists(id string) bool    { return PathExists(s.layerPath(id)) }
 
 func LayerID(diffID string) string { return strings.TrimPrefix(diffID, "sha256:")[:12] }
 
@@ -114,40 +114,6 @@ func DirSize(path string) (int64, error) {
 	return size, err
 }
 
-func (s *Store) Size(ref string) (int64, error) {
-	manifest, err := s.ReadManifest(ref)
-	if err != nil {
-		return 0, err
-	}
-
-	config, err := s.ReadConfig(manifest.Config.Digest)
-	if err != nil {
-		return 0, err
-	}
-
-	manifestSize, err := s.manifestSize(ref)
-	if err != nil {
-		return 0, err
-	}
-	configSize, err := s.configSize(manifest.Config.Digest)
-	if err != nil {
-		return 0, err
-	}
-
-	var total int64 = manifestSize + configSize
-
-	for _, diffID := range config.Rootfs.DiffIds {
-		size, err := DirSize(s.LayerPath(LayerID(diffID)))
-		if err != nil {
-			return 0, err
-		}
-
-		total += size
-	}
-
-	return total, nil
-}
-
 func (s *Store) List() ([]string, error) {
 	tags, err := s.readTags()
 	if err != nil {
@@ -182,7 +148,7 @@ func (s *Store) SaveManifest(ref string, raw []byte) error {
 	return s.writeTags(tags)
 }
 
-func (s *Store) ReadManifest(ref string) (*registry.Manifest, error) {
+func (s *Store) readManifest(ref string) (*registry.Manifest, error) {
 	digest, err := s.resolveTag(ref)
 	if err != nil {
 		return nil, err
@@ -211,7 +177,7 @@ func (s *Store) manifestSize(ref string) (int64, error) {
 	return info.Size(), nil
 }
 
-func (s *Store) ReadConfig(digest string) (*registry.Config, error) {
+func (s *Store) readConfig(digest string) (*registry.Config, error) {
 	configBytes, err := os.ReadFile(s.blobPath(digest))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
@@ -261,7 +227,7 @@ func (s *Store) Verify(ref string) error {
 		return err
 	}
 
-	manifest, err := s.ReadManifest(ref)
+	manifest, err := s.readManifest(ref)
 	if err != nil {
 		return err
 	}
@@ -269,14 +235,14 @@ func (s *Store) Verify(ref string) error {
 		return err
 	}
 
-	config, err := s.ReadConfig(manifest.Config.Digest)
+	config, err := s.readConfig(manifest.Config.Digest)
 	if err != nil {
 		return err
 	}
 
 	for _, diffID := range config.Rootfs.DiffIds {
 		id := LayerID(diffID)
-		if !PathExists(s.LayerPath(id)) {
+		if !PathExists(s.layerPath(id)) {
 			return fmt.Errorf("image corrupted: missing layer directory with ID: %s", id)
 		}
 	}
@@ -331,14 +297,14 @@ func (s *Store) prune() ([]string, error) {
 		if err := s.Verify(ref); err != nil {
 			continue
 		}
-		manifest, err := s.ReadManifest(ref)
+		manifest, err := s.readManifest(ref)
 		if err != nil {
 			continue
 		}
 
 		activeBlobs[manifestDigest] = true
 		activeBlobs[manifest.Config.Digest] = true
-		config, err := s.ReadConfig(manifest.Config.Digest)
+		config, err := s.readConfig(manifest.Config.Digest)
 		if err != nil {
 			continue
 		}

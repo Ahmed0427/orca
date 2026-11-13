@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/ahmed0427/orca/internal/image"
-	"github.com/ahmed0427/orca/internal/registry"
 	"golang.org/x/sys/unix"
 )
 
@@ -61,15 +60,7 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 	return cmd
 }
 
-func RunImage(store *image.Store, tag string, userCmd []string, opts RunOptions) error {
-	manifest, err := store.ReadManifest(tag)
-	if err != nil {
-		return err
-	}
-	cfg, err := store.ReadConfig(manifest.Config.Digest)
-	if err != nil {
-		return err
-	}
+func RunImage(img *image.Image, userCmd []string, opts RunOptions) error {
 
 	id, err := CreateContainerDir()
 	if err != nil {
@@ -83,18 +74,18 @@ func RunImage(store *image.Store, tag string, userCmd []string, opts RunOptions)
 		}
 	}()
 
-	if err := MountOverlay(store, id, cfg); err != nil {
+	if err := MountOverlay(id, img); err != nil {
 		return err
 	}
 
 	containerPath := Path(id)
 	rootDir := filepath.Join(containerPath, "root")
 
-	cmd := cfg.Config.Cmd
+	cmd := img.Config.Config.Cmd
 	if len(userCmd) > 0 {
 		cmd = userCmd
 	}
-	env := append(cfg.Config.Env, "TERM="+os.Getenv("TERM"))
+	env := append(img.Config.Config.Env, "TERM="+os.Getenv("TERM"))
 
 	name := id
 	hostname := id
@@ -116,7 +107,7 @@ func RunImage(store *image.Store, tag string, userCmd []string, opts RunOptions)
 	}
 
 	imageNamePath := filepath.Join(containerPath, "image")
-	if err := os.WriteFile(imageNamePath, []byte(tag), 0600); err != nil {
+	if err := os.WriteFile(imageNamePath, []byte(img.Ref), 0600); err != nil {
 		return err
 	}
 
@@ -252,14 +243,10 @@ func CreateContainerDir() (string, error) {
 	return id, nil
 }
 
-func MountOverlay(store *image.Store, id string, cfg *registry.Config) error {
-	var lowers []string
-	for _, diffID := range cfg.Rootfs.DiffIds {
-		dir := store.LayerPath(image.LayerID(diffID))
-		if !image.PathExists(dir) {
-			return fmt.Errorf("layer %s missing", dir)
-		}
-		lowers = append([]string{dir}, lowers...)
+func MountOverlay(id string, img *image.Image) error {
+	lowers, err := img.LayerDirs()
+	if err != nil {
+		return err
 	}
 	containerPath := Path(id)
 	upper := filepath.Join(containerPath, "upper")

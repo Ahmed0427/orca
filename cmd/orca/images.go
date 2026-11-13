@@ -23,7 +23,12 @@ func imagesCommand(args []string) {
 
 	fmt.Printf("%-35s %-10s\n", "IMAGE", "DISK USAGE")
 	for _, ref := range images {
-		size, err := store.Size(ref)
+		img, err := store.Get(ref)
+		if err != nil {
+			fmt.Printf("%-35s %-10s\n", ref, err.Error())
+			continue
+		}
+		size, err := img.Size()
 		if err != nil {
 			fmt.Printf("%-35s %-10s\n", ref, err.Error())
 			continue

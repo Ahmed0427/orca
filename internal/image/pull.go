@@ -90,7 +90,7 @@ func (s *Store) Pull(ref registry.Reference) error {
 			return fmt.Errorf("failed to open layer blob %s: %w", l.Digest, err)
 		}
 
-		tmpPath := s.LayerPath(id) + ".tmp"
+		tmpPath := s.layerPath(id) + ".tmp"
 		_ = os.RemoveAll(tmpPath)
 
 		if err := os.MkdirAll(tmpPath, 0755); err != nil {
@@ -105,7 +105,7 @@ func (s *Store) Pull(ref registry.Reference) error {
 		}
 		blobFile.Close()
 
-		if err := os.Rename(tmpPath, s.LayerPath(id)); err != nil {
+		if err := os.Rename(tmpPath, s.layerPath(id)); err != nil {
 			_ = os.RemoveAll(tmpPath)
 			return fmt.Errorf("failed committing layer %s: %w", id, err)
 		}
