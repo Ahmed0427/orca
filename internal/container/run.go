@@ -24,12 +24,14 @@ type Options struct {
 	Limits Limits
 }
 
-var (
-	SentinelShim = "_shim_"
-	SentinelInit = "_init_"
+// orca re-runs itself with these arguments to become the shim or a
+// container's init process (see main).
+const (
+	sentinelShim = "_shim_"
+	sentinelInit = "_init_"
 )
 
-func NewIsolatedCmd(id string) *exec.Cmd {
+func newIsolatedCmd(id string) *exec.Cmd {
 	const cloneFlags = syscall.CLONE_NEWNS |
 		syscall.CLONE_NEWUTS |
 		syscall.CLONE_NEWPID |
@@ -41,7 +43,7 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 	}
 
 	netns := (&Endpoint{ContainerID: id}).netns()
-	cmd := exec.Command("ip", "netns", "exec", netns, exe, SentinelInit, id)
+	cmd := exec.Command("ip", "netns", "exec", netns, exe, sentinelInit, id)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Cloneflags: cloneFlags,
 	}
@@ -52,7 +54,7 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 // Create prepares a container from img: its folder, filesystem, saved
 // state and network. cmd overrides the image's default command.
 func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
-	id, err := CreateContainerDir()
+	id, err := createDir()
 	if err != nil {
 		return nil, err
 	}
@@ -60,11 +62,11 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 	var success bool
 	defer func() {
 		if !success {
-			_ = RemoveContainer(id)
+			_ = Remove(id)
 		}
 	}()
 
-	if err := MountOverlay(id, img); err != nil {
+	if err := mountOverlay(id, img); err != nil {
 		return nil, err
 	}
 
@@ -98,9 +100,9 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 // exits; detached, it returns once the container is running.
 func (c *Container) Start(detach bool) error {
 	if detach {
-		return StartDetached(c)
+		return c.runDetached()
 	}
-	return StartAttached(c)
+	return c.runAttached()
 }
 
 // start launches the container's first process and saves its host PID.
@@ -115,7 +117,7 @@ func (c *Container) start(stdin io.Reader, stdout, stderr io.Writer) (*exec.Cmd,
 	}
 	defer cgroupDir.Close()
 
-	cmd := NewIsolatedCmd(c.ID)
+	cmd := newIsolatedCmd(c.ID)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	// the kernel creates the process inside the cgroup, so it never runs without limits
 	cmd.SysProcAttr.UseCgroupFD = true
@@ -128,7 +130,7 @@ func (c *Container) start(stdin io.Reader, stdout, stderr io.Writer) (*exec.Cmd,
 	return cmd, c.save()
 }
 
-func StartAttached(c *Container) error {
+func (c *Container) runAttached() error {
 	exeCmd, err := c.start(os.Stdin, os.Stdout, os.Stderr)
 	if err != nil {
 		return err
@@ -167,7 +169,7 @@ func (c *Container) wait(cmd *exec.Cmd) error {
 	return c.save()
 }
 
-func StartDetached(c *Container) error {
+func (c *Container) runDetached() error {
 	stateDir := c.dir()
 
 	shimLog, err := os.OpenFile(filepath.Join(stateDir, "shim.log"),
@@ -176,7 +178,7 @@ func StartDetached(c *Container) error {
 		return err
 	}
 
-	shimCmd := exec.Command("/proc/self/exe", SentinelShim, c.ID)
+	shimCmd := exec.Command("/proc/self/exe", sentinelShim, c.ID)
 	shimCmd.SysProcAttr = &syscall.SysProcAttr{
 		Setsid: true,
 	}
@@ -231,21 +233,21 @@ func RunShim(id string) error {
 	return c.wait(exeCmd)
 }
 
-func CreateContainerDir() (string, error) {
-	id := GenHexID()
-	path := Path(id)
+func createDir() (string, error) {
+	id := genID()
+	path := stateDir(id)
 	if err := os.MkdirAll(path, 0755); err != nil {
 		return "", err
 	}
 	return id, nil
 }
 
-func MountOverlay(id string, img *image.Image) error {
+func mountOverlay(id string, img *image.Image) error {
 	lowers, err := img.LayerDirs()
 	if err != nil {
 		return err
 	}
-	containerPath := Path(id)
+	containerPath := stateDir(id)
 	upper := filepath.Join(containerPath, "upper")
 	work := filepath.Join(containerPath, "work")
 	root := filepath.Join(containerPath, "root")
@@ -257,7 +259,7 @@ func MountOverlay(id string, img *image.Image) error {
 	return unix.Mount("overlay", root, "overlay", 0, opts)
 }
 
-func GenHexID() string {
+func genID() string {
 	b := make([]byte, 6)
 	binary.BigEndian.PutUint32(b[0:4], uint32(time.Now().Unix()))
 	_, err := rand.Read(b[4:6])

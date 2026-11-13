@@ -15,7 +15,7 @@ func containersCommand(args []string) {
 		fmt.Fprintf(os.Stderr, "Usage: %s containers\n", os.Args[0])
 		return
 	}
-	containers, err := container.ListContainers()
+	containers, err := container.IDs()
 	if err != nil {
 		log.Fatalf("failed to list containers: %v\n", err)
 	}

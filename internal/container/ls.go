@@ -2,8 +2,8 @@ package container
 
 import "os"
 
-func ListContainers() ([]string, error) {
-	entries, err := os.ReadDir(Root)
+func IDs() ([]string, error) {
+	entries, err := os.ReadDir(stateRoot)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}

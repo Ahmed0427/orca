@@ -10,8 +10,8 @@ import (
 	"syscall"
 )
 
-func RemoveContainer(id string) error {
-	containerPath := Path(id)
+func Remove(id string) error {
+	containerPath := stateDir(id)
 	rootDir := filepath.Join(containerPath, "root")
 
 	if err := cgroupFor(id).Destroy(); err != nil {

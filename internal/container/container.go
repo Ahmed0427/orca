@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-const Root = "/var/orca/containers"
+const stateRoot = "/var/orca/containers"
 
-func Path(id string) string { return filepath.Join(Root, id) }
+func stateDir(id string) string { return filepath.Join(stateRoot, id) }
 
 type Container struct {
 	ID        string
@@ -32,7 +32,7 @@ func (c *Container) Status() string {
 	return "Up"
 }
 
-func (c *Container) dir() string    { return Path(c.ID) }
+func (c *Container) dir() string    { return stateDir(c.ID) }
 func (c *Container) rootfs() string { return filepath.Join(c.dir(), "root") }
 
 func (c *Container) endpoint() *Endpoint {
@@ -52,7 +52,7 @@ func (c *Container) save() error {
 }
 
 func Load(id string) (*Container, error) {
-	b, err := os.ReadFile(filepath.Join(Path(id), "state.json"))
+	b, err := os.ReadFile(filepath.Join(stateDir(id), "state.json"))
 	if err != nil {
 		return nil, fmt.Errorf("container %s: %w", id, err)
 	}

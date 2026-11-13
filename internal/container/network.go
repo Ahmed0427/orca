@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	IPForwardFile = "/proc/sys/net/ipv4/ip_forward"
-	StartIP       = 2
+	ipForwardFile = "/proc/sys/net/ipv4/ip_forward"
+	firstIP       = 2
 )
 
 // Bridge is the host-side virtual switch every container is plugged into.
@@ -23,7 +23,7 @@ type Bridge struct {
 
 var DefaultBridge = Bridge{Name: "orca0", IP: "10.200.0.1/24", Subnet: "10.200.0.0/24"}
 
-func RunCmd(name string, args ...string) {
+func runCmd(name string, args ...string) {
 	cmd := exec.Command(name, args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -32,7 +32,7 @@ func RunCmd(name string, args ...string) {
 	}
 }
 
-func RunCmdSilent(name string, args ...string) error {
+func runCmdSilent(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
 	cmd.Stdout = nil
 	cmd.Stderr = nil
@@ -61,61 +61,61 @@ func (br Bridge) Attach(id, ports string) *Endpoint {
 	e := &Endpoint{ContainerID: id, Ports: ports}
 	name := e.netns()
 
-	RunCmd("ip", "netns", "add", name)
+	runCmd("ip", "netns", "add", name)
 
 	hostVeth := fmt.Sprintf("veth-%s", name)
 
 	peerVeth := fmt.Sprintf("vpeer-%s", name)
-	RunCmd("ip", "link", "add", hostVeth, "type", "veth", "peer", "name", peerVeth)
+	runCmd("ip", "link", "add", hostVeth, "type", "veth", "peer", "name", peerVeth)
 
-	RunCmd("ip", "link", "set", peerVeth, "netns", name)
-	RunCmd("ip", "netns", "exec", name, "ip", "link", "set", peerVeth, "name", "eth0")
+	runCmd("ip", "link", "set", peerVeth, "netns", name)
+	runCmd("ip", "netns", "exec", name, "ip", "link", "set", peerVeth, "name", "eth0")
 
-	RunCmd("ip", "link", "set", hostVeth, "master", br.Name)
-	RunCmd("ip", "link", "set", hostVeth, "up")
+	runCmd("ip", "link", "set", hostVeth, "master", br.Name)
+	runCmd("ip", "link", "set", hostVeth, "up")
 
 	e.IP = allocateIP()
-	SetupPortMapping(e.IP, ports)
+	setupPortMapping(e.IP, ports)
 
-	RunCmd("ip", "netns", "exec", name,
+	runCmd("ip", "netns", "exec", name,
 		"ip", "addr", "add", e.IP+"/24", "dev", "eth0")
 
-	RunCmd("ip", "netns", "exec", name,
+	runCmd("ip", "netns", "exec", name,
 		"ip", "link", "set", "eth0", "up")
 
-	RunCmd("ip", "netns", "exec", name,
+	runCmd("ip", "netns", "exec", name,
 		"ip", "link", "set", "lo", "up")
 
 	gateway := strings.Split(br.IP, "/")[0]
 
-	RunCmd("ip", "netns", "exec", name,
+	runCmd("ip", "netns", "exec", name,
 		"ip", "route", "add", "default", "via", gateway)
 	return e
 }
 
 func (br Bridge) Ensure() {
 	if err := exec.Command("ip", "link", "show", br.Name).Run(); err != nil {
-		RunCmd("ip", "link", "add", "name", br.Name, "type", "bridge")
-		RunCmd("ip", "addr", "add", br.IP, "dev", br.Name)
-		RunCmd("ip", "link", "set", br.Name, "up")
+		runCmd("ip", "link", "add", "name", br.Name, "type", "bridge")
+		runCmd("ip", "addr", "add", br.IP, "dev", br.Name)
+		runCmd("ip", "link", "set", br.Name, "up")
 	}
 
-	if err := os.WriteFile(IPForwardFile, []byte("1"), 0644); err != nil {
+	if err := os.WriteFile(ipForwardFile, []byte("1"), 0644); err != nil {
 		log.Printf("Warning: could not enable ip_forward: %v", err)
 	}
 
-	_ = RunCmdSilent("sysctl", "-w", "net.ipv4.conf.all.route_localnet=1")
-	_ = RunCmdSilent("sysctl", "-w", "net.ipv4.conf."+br.Name+".route_localnet=1")
+	_ = runCmdSilent("sysctl", "-w", "net.ipv4.conf.all.route_localnet=1")
+	_ = runCmdSilent("sysctl", "-w", "net.ipv4.conf."+br.Name+".route_localnet=1")
 
-	_ = RunCmdSilent("iptables", "-t", "nat", "-N", "ORCA-DNAT")
+	_ = runCmdSilent("iptables", "-t", "nat", "-N", "ORCA-DNAT")
 
-	AddRuleIfMissing("nat", "OUTPUT",
+	addRuleIfMissing("nat", "OUTPUT",
 		"-m", "addrtype",
 		"--dst-type", "LOCAL",
 		"-j", "ORCA-DNAT",
 	)
 
-	AddRuleIfMissing("nat", "PREROUTING",
+	addRuleIfMissing("nat", "PREROUTING",
 		"-m", "addrtype",
 		"--dst-type", "LOCAL",
 		"-j", "ORCA-DNAT",
@@ -127,22 +127,22 @@ func (br Bridge) Ensure() {
 
 func (br Bridge) forwardRules() {
 	b := br.Name
-	AddRuleIfMissing("filter", "FORWARD", "-i", b, "-o", b, "-j", "ACCEPT")
-	AddRuleIfMissing("filter", "FORWARD", "-i", b, "!", "-o", b, "-j", "ACCEPT")
-	AddRuleIfMissing("filter", "FORWARD", "-o", b, "-j", "ACCEPT")
+	addRuleIfMissing("filter", "FORWARD", "-i", b, "-o", b, "-j", "ACCEPT")
+	addRuleIfMissing("filter", "FORWARD", "-i", b, "!", "-o", b, "-j", "ACCEPT")
+	addRuleIfMissing("filter", "FORWARD", "-o", b, "-j", "ACCEPT")
 }
 
 func (br Bridge) masquerade() {
 	// container traffic going outbound
-	AddRuleIfMissing("nat", "POSTROUTING",
+	addRuleIfMissing("nat", "POSTROUTING",
 		"-s", br.Subnet, "!", "-o", br.Name, "-j", "MASQUERADE")
 
 	// masquerade traffic originating from host localhost to the container
-	AddRuleIfMissing("nat", "POSTROUTING",
+	addRuleIfMissing("nat", "POSTROUTING",
 		"-o", br.Name, "-m", "addrtype", "--src-type", "LOCAL", "-j", "MASQUERADE")
 }
 
-func SetupPortMapping(containerIP, portMap string) {
+func setupPortMapping(containerIP, portMap string) {
 	if portMap == "" {
 		return
 	}
@@ -156,12 +156,12 @@ func SetupPortMapping(containerIP, portMap string) {
 	target := containerIP + ":" + containerPort
 	portChain := fmt.Sprintf("ORCA-P-%s", hostPort)
 
-	_ = RunCmdSilent("iptables", "-t", "nat", "-N", portChain)
-	_ = RunCmdSilent("iptables", "-t", "nat", "-F", portChain)
+	_ = runCmdSilent("iptables", "-t", "nat", "-N", portChain)
+	_ = runCmdSilent("iptables", "-t", "nat", "-F", portChain)
 
-	AddRuleIfMissing("nat", "ORCA-DNAT", "-p", "tcp", "--dport", hostPort, "-j", portChain)
+	addRuleIfMissing("nat", "ORCA-DNAT", "-p", "tcp", "--dport", hostPort, "-j", portChain)
 
-	RunCmd("iptables",
+	runCmd("iptables",
 		"-t", "nat",
 		"-I", portChain, "1",
 		"-p", "tcp",
@@ -170,19 +170,19 @@ func SetupPortMapping(containerIP, portMap string) {
 	)
 }
 
-func AddRuleIfMissing(table, chain string, rule ...string) {
+func addRuleIfMissing(table, chain string, rule ...string) {
 	args := append([]string{"-t", table, "-C", chain}, rule...)
-	if err := RunCmdSilent("iptables", args...); err == nil {
+	if err := runCmdSilent("iptables", args...); err == nil {
 		return
 	}
 	args = append([]string{"-t", table, "-I", chain, "1"}, rule...)
-	RunCmd("iptables", args...)
+	runCmd("iptables", args...)
 }
 
 // allocateIP returns the first address not used by a running container.
 func allocateIP() string {
 	used := map[string]bool{}
-	ids, _ := ListContainers()
+	ids, _ := IDs()
 	for _, id := range ids {
 		c, err := Load(id)
 		if err != nil || c.ExitCode != nil || c.IP == "" {
@@ -194,7 +194,7 @@ func allocateIP() string {
 		}
 	}
 
-	for octet := StartIP; octet <= 254; octet++ {
+	for octet := firstIP; octet <= 254; octet++ {
 		ip := fmt.Sprintf("10.200.0.%d", octet)
 		if !used[ip] {
 			return ip
@@ -208,8 +208,8 @@ func (e *Endpoint) Detach() {
 	name := e.netns()
 	portMap := e.Ports
 	vethHost := fmt.Sprintf("veth-%s", name)
-	_ = RunCmdSilent("ip", "link", "del", vethHost)
-	_ = RunCmdSilent("ip", "netns", "del", name)
+	_ = runCmdSilent("ip", "link", "del", vethHost)
+	_ = runCmdSilent("ip", "netns", "del", name)
 
 	if portMap != "" {
 		ports := strings.Split(portMap, ":")
@@ -221,15 +221,15 @@ func (e *Endpoint) Detach() {
 
 		// remove the link from the main chain first
 		portChain := fmt.Sprintf("ORCA-P-%s", hostPort)
-		_ = RunCmdSilent("iptables",
+		_ = runCmdSilent("iptables",
 			"-t", "nat",
 			"-D", "ORCA-DNAT",
 			"-p", "tcp",
 			"--dport", hostPort,
 			"-j", portChain,
 		)
-		_ = RunCmdSilent("iptables", "-t", "nat", "-F", portChain)
-		_ = RunCmdSilent("iptables", "-t", "nat", "-X", portChain)
+		_ = runCmdSilent("iptables", "-t", "nat", "-F", portChain)
+		_ = runCmdSilent("iptables", "-t", "nat", "-X", portChain)
 	}
 }
 
@@ -238,7 +238,7 @@ func (e *Endpoint) Detach() {
 func (br Bridge) Teardown() {
 	b := br.Name
 
-	_ = RunCmdSilent("iptables",
+	_ = runCmdSilent("iptables",
 		"-t", "nat",
 		"-D", "PREROUTING",
 		"-m", "addrtype",
@@ -246,24 +246,24 @@ func (br Bridge) Teardown() {
 		"-j", "ORCA-DNAT",
 	)
 
-	_ = RunCmdSilent("iptables",
+	_ = runCmdSilent("iptables",
 		"-t", "nat",
 		"-D", "OUTPUT",
 		"-m", "addrtype",
 		"--dst-type", "LOCAL",
 		"-j", "ORCA-DNAT",
 	)
-	_ = RunCmdSilent("iptables", "-t", "nat", "-F", "ORCA-DNAT")
-	_ = RunCmdSilent("iptables", "-t", "nat", "-X", "ORCA-DNAT")
+	_ = runCmdSilent("iptables", "-t", "nat", "-F", "ORCA-DNAT")
+	_ = runCmdSilent("iptables", "-t", "nat", "-X", "ORCA-DNAT")
 
-	_ = RunCmdSilent("iptables",
+	_ = runCmdSilent("iptables",
 		"-t", "nat",
 		"-D", "POSTROUTING", "-s", br.Subnet,
 		"!", "-o", b,
 		"-j", "MASQUERADE",
 	)
 
-	_ = RunCmdSilent("iptables",
+	_ = runCmdSilent("iptables",
 		"-t", "nat",
 		"-D", "POSTROUTING",
 		"-o", b,
@@ -272,9 +272,9 @@ func (br Bridge) Teardown() {
 		"-j", "MASQUERADE",
 	)
 
-	_ = RunCmdSilent("iptables", "-D", "FORWARD", "-i", b, "-o", b, "-j", "ACCEPT")
-	_ = RunCmdSilent("iptables", "-D", "FORWARD", "-i", b, "!", "-o", b, "-j", "ACCEPT")
-	_ = RunCmdSilent("iptables", "-D", "FORWARD", "-o", b, "-j", "ACCEPT")
+	_ = runCmdSilent("iptables", "-D", "FORWARD", "-i", b, "-o", b, "-j", "ACCEPT")
+	_ = runCmdSilent("iptables", "-D", "FORWARD", "-i", b, "!", "-o", b, "-j", "ACCEPT")
+	_ = runCmdSilent("iptables", "-D", "FORWARD", "-o", b, "-j", "ACCEPT")
 
-	_ = RunCmdSilent("ip", "link", "del", b)
+	_ = runCmdSilent("ip", "link", "del", b)
 }

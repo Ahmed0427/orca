@@ -22,12 +22,12 @@ func rmCommand(args []string) {
 	}
 
 	if flags.Arg(0) == "all" {
-		containers, err := container.ListContainers()
+		containers, err := container.IDs()
 		if err != nil {
 			log.Fatalf("failed to remove all containers: %v\n", err)
 		}
 		for _, id := range containers {
-			if err := container.RemoveContainer(id); err != nil {
+			if err := container.Remove(id); err != nil {
 				log.Fatalf("remove conatiner failed: %v", err)
 			}
 		}
@@ -43,7 +43,7 @@ func rmCommand(args []string) {
 		}
 		fmt.Printf("image %s is removed\n", flags.Arg(0))
 	} else {
-		if err := container.RemoveContainer(flags.Arg(0)); err != nil {
+		if err := container.Remove(flags.Arg(0)); err != nil {
 			log.Fatalf("remove conatiner failed: %v", err)
 		}
 		fmt.Printf("conatiner with ID %s is removed\n", flags.Arg(0))
