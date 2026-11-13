@@ -32,8 +32,10 @@ func newCgroup(id string, l Limits) (*Cgroup, error) {
 		return nil, fmt.Errorf("mkdir parent failed: %w", err)
 	}
 	// let child cgroups use these controllers
-	_ = os.WriteFile(filepath.Join(cgroupRoot, "cgroup.subtree_control"),
-		[]byte("+cpu +memory +pids"), 0644)
+	if err := os.WriteFile(filepath.Join(cgroupRoot, "cgroup.subtree_control"),
+		[]byte("+cpu +memory +pids"), 0644); err != nil {
+		return nil, fmt.Errorf("failed to enable cgroup controllers: %w", err)
+	}
 
 	g := cgroupFor(id)
 	if err := os.MkdirAll(g.path, 0755); err != nil {

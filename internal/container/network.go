@@ -182,7 +182,10 @@ func addRuleIfMissing(table, chain string, rule ...string) {
 // allocateIP returns the first address not used by a running container.
 func allocateIP() string {
 	used := map[string]bool{}
-	ids, _ := IDs()
+	ids, err := IDs()
+	if err != nil {
+		log.Fatalf("failed to list containers: %v", err)
+	}
 	for _, id := range ids {
 		c, err := Load(id)
 		if err != nil || c.ExitCode != nil || c.IP == "" {

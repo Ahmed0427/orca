@@ -315,29 +315,29 @@ func (s *Store) prune() ([]string, error) {
 	}
 
 	blobsDir := filepath.Join(s.root, "blobs")
-	if PathExists(blobsDir) {
-		blobs, err := os.ReadDir(blobsDir)
-		if err == nil {
-			for _, b := range blobs {
-				if !activeBlobs[b.Name()] {
-					_ = os.Remove(filepath.Join(blobsDir, b.Name()))
-				}
+	blobs, err := os.ReadDir(blobsDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range blobs {
+		if !activeBlobs[b.Name()] {
+			if err := os.Remove(filepath.Join(blobsDir, b.Name())); err != nil {
+				return deleted, err
 			}
 		}
 	}
 
 	layersDir := filepath.Join(s.root, "layers")
-	if PathExists(layersDir) {
-		layers, err := os.ReadDir(layersDir)
-		if err == nil {
-			for _, l := range layers {
-				if !activeLayers[l.Name()] {
-					err = os.RemoveAll(filepath.Join(layersDir, l.Name()))
-					if err == nil {
-						deleted = append(deleted, l.Name())
-					}
-				}
+	layers, err := os.ReadDir(layersDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range layers {
+		if !activeLayers[l.Name()] {
+			if err := os.RemoveAll(filepath.Join(layersDir, l.Name())); err != nil {
+				return deleted, err
 			}
+			deleted = append(deleted, l.Name())
 		}
 	}
 	return deleted, nil

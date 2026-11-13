@@ -67,7 +67,7 @@ func removeNewContainers(t *testing.T) {
 func containerIDs(t *testing.T) map[string]bool {
 	t.Helper()
 	entries, err := os.ReadDir("/var/orca/containers")
-	if err != nil {
+	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
 	ids := map[string]bool{}

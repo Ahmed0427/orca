@@ -223,7 +223,11 @@ func RunShim(id string) error {
 	}
 	defer outLog.Close()
 
-	devNull, _ := os.Open(os.DevNull)
+	devNull, err := os.Open(os.DevNull)
+	if err != nil {
+		return err
+	}
+	defer devNull.Close()
 	exeCmd, err := c.start(devNull, outLog, outLog)
 	if err != nil {
 		return err
@@ -252,7 +256,9 @@ func mountOverlay(id string, img *image.Image) error {
 	work := filepath.Join(containerPath, "work")
 	root := filepath.Join(containerPath, "root")
 	for _, d := range []string{upper, work, root} {
-		os.MkdirAll(d, 0755)
+		if err := os.MkdirAll(d, 0755); err != nil {
+			return err
+		}
 	}
 	opts := fmt.Sprintf("lowerdir=%s,upperdir=%s,workdir=%s",
 		strings.Join(lowers, ":"), upper, work)
