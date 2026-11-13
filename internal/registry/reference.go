@@ -32,7 +32,7 @@ func ParseReference(s string) (Reference, error) {
 		r.Registry = DefaultRegistry
 	}
 
-	if len(parts) == 1 {
+	if len(parts) == 1 && r.Registry == DefaultRegistry {
 		parts = append([]string{DefaultNamespace}, parts...)
 	}
 	r.Repository = strings.Join(parts, "/")

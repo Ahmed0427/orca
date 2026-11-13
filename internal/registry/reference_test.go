@@ -13,11 +13,10 @@ func TestParseReference(t *testing.T) {
 		{"user/app:v1", Reference{"docker.io", "user/app", "v1"}},
 		{"ghcr.io/org/app:1.0", Reference{"ghcr.io", "org/app", "1.0"}},
 		{"ghcr.io/org/team/app", Reference{"ghcr.io", "org/team/app", "latest"}},
-		// NOTE: "library" is a Docker Hub convention; other registries
-		// shouldn't get it. Known issue, to be fixed separately.
-		{"localhost:5000/app", Reference{"localhost:5000", "library/app", "latest"}},
-		{"localhost:5000/app:dev", Reference{"localhost:5000", "library/app", "dev"}},
-		{"localhost/app", Reference{"localhost", "library/app", "latest"}},
+		{"localhost:5000/app", Reference{"localhost:5000", "app", "latest"}},
+		{"localhost:5000/app:dev", Reference{"localhost:5000", "app", "dev"}},
+		{"localhost/app", Reference{"localhost", "app", "latest"}},
+		{"docker.io/alpine", Reference{"docker.io", "library/alpine", "latest"}},
 		{"my.app", Reference{"docker.io", "library/my.app", "latest"}},
 	}
 
