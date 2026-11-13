@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -73,7 +74,7 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 	if len(cmd) == 0 {
 		cmd = img.Config.Config.Cmd
 	}
-	env := append(img.Config.Config.Env, "TERM="+os.Getenv("TERM"))
+	env := append(slices.Clone(img.Config.Config.Env), "TERM="+os.Getenv("TERM"))
 
 	c := &Container{
 		ID:        id,
