@@ -24,10 +24,6 @@ func (s *Store) Pull(ref registry.Reference) error {
 	}
 
 	fullRef := ref.String()
-	if err := s.saveManifest(fullRef, manifestResult.RawBytes); err != nil {
-		return fmt.Errorf("failed to write manifest: %w", err)
-	}
-
 	confDigest := manifestResult.Manifest.Config.Digest
 	conf, confBytes, err := client.Config(confDigest, manifestResult.Manifest.Config.Size)
 	if err != nil {
@@ -112,6 +108,10 @@ func (s *Store) Pull(ref registry.Reference) error {
 		_ = os.Remove(s.blobPath(l.Digest))
 	}
 
+	// tag last, so a failed pull never leaves a listed but broken image
+	if err := s.saveManifest(fullRef, manifestResult.RawBytes); err != nil {
+		return fmt.Errorf("failed to write manifest: %w", err)
+	}
 	fmt.Println("Done")
 	return nil
 }
