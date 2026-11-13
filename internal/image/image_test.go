@@ -18,13 +18,13 @@ func TestLayerDirsTopLayerFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{bottom, top} {
-		if err := os.MkdirAll(s.layerPath(LayerID(id)), 0755); err != nil {
+		if err := os.MkdirAll(s.layerPath(layerID(id)), 0755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	ref := "docker.io/library/two:latest"
 	manifest := []byte(fmt.Sprintf(`{"config":{"digest":%q}}`, configDigest))
-	if err := s.SaveManifest(ref, manifest); err != nil {
+	if err := s.saveManifest(ref, manifest); err != nil {
 		t.Fatal(err)
 	}
 

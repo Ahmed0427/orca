@@ -19,7 +19,7 @@ func Init(id string) error {
 		return fmt.Errorf("failed to set hostname: %w", err)
 	}
 
-	if err := ChangeRoot(c.rootfs()); err != nil {
+	if err := changeRoot(c.rootfs()); err != nil {
 		return fmt.Errorf("failed to change root: %w", err)
 	}
 
@@ -55,7 +55,7 @@ func Init(id string) error {
 	return syscall.Exec(path, c.Cmd, append(c.Env, "HOSTNAME="+c.ID))
 }
 
-func ChangeRoot(newRoot string) error {
+func changeRoot(newRoot string) error {
 	if err := syscall.Chroot(newRoot); err != nil {
 		return fmt.Errorf("chroot failed: %w", err)
 	}

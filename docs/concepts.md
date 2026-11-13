@@ -34,7 +34,7 @@ An image is a stack of read-only layer folders. OverlayFS shows them merged as o
 
 A cgroup is a folder under `/sys/fs/cgroup`. The processes listed in its `cgroup.procs` share the limits written in its files (`memory.max`, `cpu.max`, `pids.max`). A child process starts in its parent's cgroup, so a container can't escape its limits. Two files make cleanup easy: writing `1` to `cgroup.kill` kills every process inside, and `cgroup.events` says `populated 0` once it's empty.
 
-**Where in orca:** `cgroup.go`. `Container.start` creates the cgroup first and asks the kernel to create the process inside it (`CLONE_INTO_CGROUP`); `Cgroup.Destroy` kills and waits using inotify.
+**Where in orca:** `cgroup.go`. `Container.start` creates the cgroup first and asks the kernel to create the process inside it (`CLONE_INTO_CGROUP`); `cgroup.destroy` kills and waits using inotify.
 
 ## veth, bridge and NAT: how a container reaches the network
 
@@ -42,4 +42,4 @@ A cgroup is a folder under `/sys/fs/cgroup`. The processes listed in its `cgroup
 - The **bridge** `orca0` is a virtual switch on the host. Every container's host-side veth is plugged into it, and its address (`10.200.0.1`) is the containers' gateway.
 - **NAT (masquerade)** rewrites outgoing packets from `10.200.0.x` to the host's address, so replies come back. **DNAT** forwards a host port to a container port (`-p 8080:80`).
 
-**Where in orca:** `network.go`: `Bridge.Ensure` (switch + iptables rules), `Bridge.Attach` (netns, veth, IP, port mapping), `Endpoint.Detach`.
+**Where in orca:** `network.go`: `Bridge.ensure` (switch + iptables rules), `Bridge.attach` (netns, veth, IP, port mapping), `endpoint.detach`.

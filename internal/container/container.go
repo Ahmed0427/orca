@@ -39,8 +39,8 @@ func (c *Container) Status() string {
 func (c *Container) dir() string    { return stateDir(c.ID) }
 func (c *Container) rootfs() string { return filepath.Join(c.dir(), "root") }
 
-func (c *Container) endpoint() *Endpoint {
-	return &Endpoint{ContainerID: c.ID, IP: c.IP, Ports: c.Ports}
+func (c *Container) endpoint() *endpoint {
+	return &endpoint{ContainerID: c.ID, IP: c.IP, Ports: c.Ports}
 }
 
 func (c *Container) save() error {
@@ -89,7 +89,7 @@ func Remove(id string) error {
 		c = &Container{ID: id} // state is missing or broken: still clean up what we can
 	}
 
-	if err := cgroupFor(id).Destroy(); err != nil {
+	if err := cgroupFor(id).destroy(); err != nil {
 		log.Printf("warning: failed to remove cgroup dir: %v", err)
 	}
 
@@ -106,7 +106,7 @@ func Remove(id string) error {
 		}
 	}
 
-	c.endpoint().Detach()
+	c.endpoint().detach()
 
 	if err := os.RemoveAll(c.dir()); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove container directory: %w", err)

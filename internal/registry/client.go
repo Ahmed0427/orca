@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	ErrNotFoundOrPrivate = errors.New("image not found or is private")
+	errNotFoundOrPrivate = errors.New("image not found or is private")
 )
 
 type authResponse struct {
@@ -206,7 +206,7 @@ func (c *Client) Manifest(reference string) (*ManifestResult, error) {
 	if resp.StatusCode != http.StatusOK {
 		switch resp.StatusCode {
 		case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
-			return nil, ErrNotFoundOrPrivate
+			return nil, errNotFoundOrPrivate
 		default:
 			return nil, fmt.Errorf("registry returned status: %d", resp.StatusCode)
 		}

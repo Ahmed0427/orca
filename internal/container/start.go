@@ -44,7 +44,7 @@ func newIsolatedCmd(id string) *exec.Cmd {
 		log.Fatalf("failed to get executable path: %v", err)
 	}
 
-	netns := (&Endpoint{ContainerID: id}).netns()
+	netns := (&endpoint{ContainerID: id}).netns()
 	cmd := exec.Command("ip", "netns", "exec", netns, exe, SentinelInit, id)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Cloneflags: cloneFlags,
@@ -89,7 +89,7 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 		return nil, err
 	}
 
-	c.IP = DefaultBridge.Attach(c.ID, c.Ports).IP
+	c.IP = DefaultBridge.attach(c.ID, c.Ports).IP
 	if err := c.save(); err != nil {
 		return nil, err
 	}
@@ -166,7 +166,7 @@ func (c *Container) wait(cmd *exec.Cmd) error {
 		}
 	}
 
-	c.endpoint().Detach()
+	c.endpoint().detach()
 	c.ExitCode = &code
 	return c.save()
 }

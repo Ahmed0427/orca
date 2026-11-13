@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func ExtractLayerTGZ(compressedStream io.Reader, targetDir string) error {
+func extractLayer(compressedStream io.Reader, targetDir string) error {
 	uncompressedStream, err := gzip.NewReader(compressedStream)
 	if err != nil {
 		return fmt.Errorf("failed to create gzip reader: %w", err)

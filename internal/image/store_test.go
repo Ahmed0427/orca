@@ -29,11 +29,11 @@ func saveFakeImage(t *testing.T, s *Store, ref string) (manifestDigest, configDi
 	if err := os.WriteFile(s.blobPath(configDigest), config, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(s.layerPath(LayerID(diffID)), 0755); err != nil {
+	if err := os.MkdirAll(s.layerPath(layerID(diffID)), 0755); err != nil {
 		t.Fatal(err)
 	}
 	manifest := []byte(fmt.Sprintf(`{"config":{"digest":%q}}`, configDigest))
-	if err := s.SaveManifest(ref, manifest); err != nil {
+	if err := s.saveManifest(ref, manifest); err != nil {
 		t.Fatal(err)
 	}
 	return registry.Digest(manifest), configDigest
@@ -131,7 +131,7 @@ func TestConcurrentSaveKeepsAllTags(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			ref := fmt.Sprintf("docker.io/library/img%d:latest", i)
-			if err := s.SaveManifest(ref, []byte(fmt.Sprintf(`{"n":%d}`, i))); err != nil {
+			if err := s.saveManifest(ref, []byte(fmt.Sprintf(`{"n":%d}`, i))); err != nil {
 				t.Error(err)
 			}
 		}()

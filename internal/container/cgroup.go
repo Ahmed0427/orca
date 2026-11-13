@@ -19,15 +19,15 @@ type Limits struct {
 	Pids   string // max number of processes
 }
 
-type Cgroup struct {
+type cgroup struct {
 	path string
 }
 
-func cgroupFor(id string) *Cgroup {
-	return &Cgroup{path: filepath.Join(cgroupRoot, id)}
+func cgroupFor(id string) *cgroup {
+	return &cgroup{path: filepath.Join(cgroupRoot, id)}
 }
 
-func newCgroup(id string, l Limits) (*Cgroup, error) {
+func newCgroup(id string, l Limits) (*cgroup, error) {
 	if err := os.MkdirAll(cgroupRoot, 0755); err != nil {
 		return nil, fmt.Errorf("mkdir parent failed: %w", err)
 	}
@@ -47,7 +47,7 @@ func newCgroup(id string, l Limits) (*Cgroup, error) {
 	return g, nil
 }
 
-func (g *Cgroup) setLimits(l Limits) error {
+func (g *cgroup) setLimits(l Limits) error {
 	write := func(file, val string) error {
 		return os.WriteFile(filepath.Join(g.path, file), []byte(val), 0644)
 	}
@@ -69,8 +69,8 @@ func (g *Cgroup) setLimits(l Limits) error {
 	return nil
 }
 
-// Destroy kills every process in the cgroup and removes it.
-func (g *Cgroup) Destroy() error {
+// destroy kills every process in the cgroup and removes it.
+func (g *cgroup) destroy() error {
 	err := os.WriteFile(filepath.Join(g.path, "cgroup.kill"), []byte("1"), 0644)
 	if os.IsNotExist(err) {
 		return nil
@@ -86,7 +86,7 @@ func (g *Cgroup) Destroy() error {
 
 // waitEmpty returns once cgroup.events says "populated 0". inotify makes
 // the kernel wake us when that file changes, so there's no polling.
-func (g *Cgroup) waitEmpty(timeout time.Duration) error {
+func (g *cgroup) waitEmpty(timeout time.Duration) error {
 	events := filepath.Join(g.path, "cgroup.events")
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC)
 	if err != nil {

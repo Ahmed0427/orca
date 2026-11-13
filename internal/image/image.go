@@ -30,8 +30,8 @@ func (s *Store) Get(ref string) (*Image, error) {
 func (i *Image) LayerDirs() ([]string, error) {
 	var dirs []string
 	for _, diffID := range i.Config.Rootfs.DiffIds {
-		dir := i.store.layerPath(LayerID(diffID))
-		if !PathExists(dir) {
+		dir := i.store.layerPath(layerID(diffID))
+		if !pathExists(dir) {
 			return nil, fmt.Errorf("layer %s missing", dir)
 		}
 		dirs = append([]string{dir}, dirs...)
@@ -55,7 +55,7 @@ func (i *Image) Size() (int64, error) {
 		return 0, err
 	}
 	for _, dir := range dirs {
-		size, err := DirSize(dir)
+		size, err := dirSize(dir)
 		if err != nil {
 			return 0, err
 		}

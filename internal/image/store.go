@@ -26,11 +26,11 @@ type Store struct {
 func (s *Store) blobPath(digest string) string { return filepath.Join(s.root, "blobs", digest) }
 func (s *Store) layerPath(id string) string    { return filepath.Join(s.root, "layers", id) }
 
-func PathExists(path string) bool              { _, err := os.Stat(path); return err == nil }
-func (s *Store) blobExists(digest string) bool { return PathExists(s.blobPath(digest)) }
-func (s *Store) layerExists(id string) bool    { return PathExists(s.layerPath(id)) }
+func pathExists(path string) bool              { _, err := os.Stat(path); return err == nil }
+func (s *Store) blobExists(digest string) bool { return pathExists(s.blobPath(digest)) }
+func (s *Store) layerExists(id string) bool    { return pathExists(s.layerPath(id)) }
 
-func LayerID(diffID string) string { return strings.TrimPrefix(diffID, "sha256:")[:12] }
+func layerID(diffID string) string { return strings.TrimPrefix(diffID, "sha256:")[:12] }
 
 // tags.json maps image refs ("docker.io/library/alpine:latest") to the
 // digest of their manifest. The manifest itself is stored as a normal blob.
@@ -100,7 +100,7 @@ func OpenStore(root string) (*Store, error) {
 	return &Store{root: root}, nil
 }
 
-func DirSize(path string) (int64, error) {
+func dirSize(path string) (int64, error) {
 	var size int64
 
 	err := filepath.Walk(path, func(_ string, info os.FileInfo, err error) error {
@@ -131,9 +131,9 @@ func (s *Store) List() ([]string, error) {
 	return images, nil
 }
 
-// SaveManifest stores the manifest as a blob named by its sha256,
+// saveManifest stores the manifest as a blob named by its sha256,
 // then points ref at that digest.
-func (s *Store) SaveManifest(ref string, raw []byte) error {
+func (s *Store) saveManifest(ref string, raw []byte) error {
 	digest := registry.Digest(raw)
 	if err := os.WriteFile(s.blobPath(digest), raw, 0644); err != nil {
 		return fmt.Errorf("failed to write manifest blob: %w", err)
@@ -244,8 +244,8 @@ func (s *Store) Verify(ref string) error {
 	}
 
 	for _, diffID := range config.Rootfs.DiffIds {
-		id := LayerID(diffID)
-		if !PathExists(s.layerPath(id)) {
+		id := layerID(diffID)
+		if !pathExists(s.layerPath(id)) {
 			return fmt.Errorf("%w: missing layer directory with ID: %s", ErrCorrupted, id)
 		}
 	}
@@ -313,7 +313,7 @@ func (s *Store) prune() ([]string, error) {
 		}
 
 		for _, diffID := range config.Rootfs.DiffIds {
-			activeLayers[LayerID(diffID)] = true
+			activeLayers[layerID(diffID)] = true
 		}
 	}
 

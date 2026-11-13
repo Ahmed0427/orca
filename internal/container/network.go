@@ -39,15 +39,15 @@ func runCmdSilent(name string, args ...string) error {
 	return cmd.Run()
 }
 
-// Endpoint is one container's plug into the bridge: a veth pair whose
+// endpoint is one container's plug into the bridge: a veth pair whose
 // inner end is eth0 inside the container's network namespace.
-type Endpoint struct {
+type endpoint struct {
 	ContainerID string
 	IP          string
 	Ports       string
 }
 
-func (e *Endpoint) netns() string {
+func (e *endpoint) netns() string {
 	id := e.ContainerID
 	if len(id) > 8 {
 		return id[len(id)-8:]
@@ -55,10 +55,10 @@ func (e *Endpoint) netns() string {
 	return id
 }
 
-func (br Bridge) Attach(id, ports string) *Endpoint {
-	br.Ensure()
+func (br Bridge) attach(id, ports string) *endpoint {
+	br.ensure()
 
-	e := &Endpoint{ContainerID: id, Ports: ports}
+	e := &endpoint{ContainerID: id, Ports: ports}
 	name := e.netns()
 
 	runCmd("ip", "netns", "add", name)
@@ -93,7 +93,7 @@ func (br Bridge) Attach(id, ports string) *Endpoint {
 	return e
 }
 
-func (br Bridge) Ensure() {
+func (br Bridge) ensure() {
 	if err := exec.Command("ip", "link", "show", br.Name).Run(); err != nil {
 		runCmd("ip", "link", "add", "name", br.Name, "type", "bridge")
 		runCmd("ip", "addr", "add", br.IP, "dev", br.Name)
@@ -206,7 +206,7 @@ func allocateIP() string {
 	return ""
 }
 
-func (e *Endpoint) Detach() {
+func (e *endpoint) detach() {
 	name := e.netns()
 	vethHost := fmt.Sprintf("veth-%s", name)
 	_ = runCmdSilent("ip", "link", "del", vethHost)

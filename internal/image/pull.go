@@ -24,7 +24,7 @@ func (s *Store) Pull(ref registry.Reference) error {
 	}
 
 	fullRef := ref.String()
-	if err := s.SaveManifest(fullRef, manifestResult.RawBytes); err != nil {
+	if err := s.saveManifest(fullRef, manifestResult.RawBytes); err != nil {
 		return fmt.Errorf("failed to write manifest: %w", err)
 	}
 
@@ -78,7 +78,7 @@ func (s *Store) Pull(ref registry.Reference) error {
 
 	for i, l := range manifestResult.Manifest.Layers {
 		diffID := conf.Rootfs.DiffIds[i]
-		id := LayerID(diffID)
+		id := layerID(diffID)
 
 		if s.layerExists(id) {
 			_ = os.Remove(s.blobPath(l.Digest))
@@ -98,7 +98,7 @@ func (s *Store) Pull(ref registry.Reference) error {
 			return fmt.Errorf("failed to create temp layer dir: %w", err)
 		}
 
-		if err := ExtractLayerTGZ(blobFile, tmpPath); err != nil {
+		if err := extractLayer(blobFile, tmpPath); err != nil {
 			blobFile.Close()
 			_ = os.RemoveAll(tmpPath)
 			return fmt.Errorf("failed extracting layer %s: %w", id, err)

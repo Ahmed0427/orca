@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	DefaultRegistry  = "docker.io"
-	DefaultNamespace = "library"
-	DefaultTag       = "latest"
+	defaultRegistry  = "docker.io"
+	defaultNamespace = "library"
+	defaultTag       = "latest"
 )
 
 type Reference struct {
@@ -44,7 +44,7 @@ func ParseReference(s string) (Reference, error) {
 		}
 	}
 	if r.Tag == "" && r.Digest == "" {
-		r.Tag = DefaultTag
+		r.Tag = defaultTag
 	}
 
 	parts := strings.Split(s, "/")
@@ -52,11 +52,11 @@ func ParseReference(s string) (Reference, error) {
 		r.Registry = parts[0]
 		parts = parts[1:]
 	} else {
-		r.Registry = DefaultRegistry
+		r.Registry = defaultRegistry
 	}
 
-	if len(parts) == 1 && r.Registry == DefaultRegistry {
-		parts = append([]string{DefaultNamespace}, parts...)
+	if len(parts) == 1 && r.Registry == defaultRegistry {
+		parts = append([]string{defaultNamespace}, parts...)
 	}
 	for _, p := range parts {
 		if !componentRe.MatchString(p) {

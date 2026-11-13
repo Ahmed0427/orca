@@ -6,7 +6,9 @@ Orca is one Go binary with three internal packages. Each answers one question:
 |---|---|---|
 | `internal/registry` | Where does an image come from? | `Reference`, `Client`, `Manifest`, `Config` |
 | `internal/image` | How is it stored on disk? | `Store`, `Image` |
-| `internal/container` | How does it run? | `Container`, `Cgroup`, `Bridge`, `Endpoint` |
+| `internal/container` | How does it run? | `Container`, `cgroup`, `Bridge`, `endpoint` |
+
+Lowercase names (`cgroup`, `endpoint`, `attach`…) are private to their package: only `container` itself uses them.
 
 Imports only go one way: `cmd/orca → container → image → registry`. `cmd/orca` also uses `registry` to parse image names.
 
@@ -55,29 +57,29 @@ classDiagram
         Start(detach)
         Status() string
     }
-    class Cgroup {
+    class cgroup {
         path
         newCgroup(id, limits)
-        Destroy()
+        destroy()
     }
     class Bridge {
         Name, IP, Subnet
-        Ensure()
-        Attach(id, ports) Endpoint
+        ensure()
+        attach(id, ports) endpoint
         Teardown()
     }
-    class Endpoint {
+    class endpoint {
         ContainerID, IP, Ports
-        Detach()
+        detach()
     }
 
     Client ..> Reference : built from
     Store ..> Client : Pull uses
     Store --> Image : Get returns
     Container ..> Image : created from
-    Container --> Cgroup : runs inside
-    Container --> Endpoint : plugged in via
-    Bridge --> Endpoint : Attach returns
+    Container --> cgroup : runs inside
+    Container --> endpoint : plugged in via
+    Bridge --> endpoint : attach returns
 ```
 
 ## On disk
@@ -108,7 +110,7 @@ sequenceDiagram
     S-->>CLI: Image (manifest, config, layer dirs)
     CLI->>C: Create(img, ["echo","hi"], opts)
     C->>K: mount overlay (layers + upper)
-    C->>K: Bridge.Attach: netns, veth pair, IP, iptables
+    C->>K: Bridge.attach: netns, veth pair, IP, iptables
     C->>C: save state.json
     CLI->>C: Start(detach=false)
     C->>K: create cgroup, write limits
@@ -117,7 +119,7 @@ sequenceDiagram
     I->>K: sethostname, chroot, mount /proc
     I->>K: exec("echo hi") — replaces orca, same PID
     K-->>C: process exits (Wait returns)
-    C->>K: Endpoint.Detach (remove netns, veth, rules)
+    C->>K: endpoint.detach (remove netns, veth, rules)
     C->>C: save ExitCode
     C-->>CLI: exit with the container's exit code
 ```
