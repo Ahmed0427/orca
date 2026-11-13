@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 )
 
 const (
@@ -73,12 +74,11 @@ func (br Bridge) Attach(id, ports string) *Endpoint {
 	RunCmd("ip", "link", "set", hostVeth, "master", br.Name)
 	RunCmd("ip", "link", "set", hostVeth, "up")
 
-	ip := AllocateIP()
-	e.IP = strings.Split(ip, "/")[0]
+	e.IP = allocateIP()
 	SetupPortMapping(e.IP, ports)
 
 	RunCmd("ip", "netns", "exec", name,
-		"ip", "addr", "add", ip, "dev", "eth0")
+		"ip", "addr", "add", e.IP+"/24", "dev", "eth0")
 
 	RunCmd("ip", "netns", "exec", name,
 		"ip", "link", "set", "eth0", "up")
@@ -179,41 +179,27 @@ func AddRuleIfMissing(table, chain string, rule ...string) {
 	RunCmd("iptables", args...)
 }
 
-func AllocateIP() string {
-	used := make(map[int]bool)
-	entries, err := os.ReadDir("/var/run/netns")
-	if err == nil {
-		for _, entry := range entries {
-			ns := entry.Name()
-			if ns == "" || ns == "default" {
-				continue
-			}
-
-			out, err := exec.Command("ip", "netns", "exec", ns,
-				"ip", "-o", "-4", "addr", "show", "dev", "eth0").Output()
-
-			if err != nil {
-				continue
-			}
-
-			fields := strings.Fields(string(out))
-			for i, f := range fields {
-				if f == "inet" && i+1 < len(fields) {
-					var octet int
-					if _, err := fmt.Sscanf(fields[i+1], "10.200.0.%d", &octet); err == nil {
-						used[octet] = true
-					}
-				}
-			}
+// allocateIP returns the first address not used by a running container.
+func allocateIP() string {
+	used := map[string]bool{}
+	ids, _ := ListContainers()
+	for _, id := range ids {
+		c, err := Load(id)
+		if err != nil || c.ExitCode != nil || c.IP == "" {
+			continue
+		}
+		// Pid 0 means it's still starting; a dead PID means its IP is free
+		if c.Pid == 0 || syscall.Kill(c.Pid, 0) == nil {
+			used[c.IP] = true
 		}
 	}
 
 	for octet := StartIP; octet <= 254; octet++ {
-		if !used[octet] {
-			return fmt.Sprintf("10.200.0.%d/24", octet)
+		ip := fmt.Sprintf("10.200.0.%d", octet)
+		if !used[ip] {
+			return ip
 		}
 	}
-
 	log.Fatalf("Subnet exhausted! Too many containers.")
 	return ""
 }
