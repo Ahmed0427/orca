@@ -119,7 +119,7 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 		if err := os.Lchown(target, header.Uid, header.Gid); err != nil {
 			return fmt.Errorf("failed to set owner of %s: %w", target, err)
 		}
-		// after chown, which clears setuid; creating the file let the umask cut bits
+		// chmod after chown: chown clears setuid, and the umask trimmed the mode on create
 		if header.Typeflag != tar.TypeSymlink {
 			if err := os.Chmod(target, header.FileInfo().Mode()); err != nil {
 				return fmt.Errorf("failed to set mode of %s: %w", target, err)
