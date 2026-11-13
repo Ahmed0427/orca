@@ -17,11 +17,11 @@ var (
 	ErrNotFoundOrPrivate = errors.New("image not found or is private")
 )
 
-type AuthResponse struct {
+type authResponse struct {
 	Token string `json:"token"`
 }
 
-type ManifestResponse struct {
+type Manifest struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	MediaType     string `json:"mediaType"`
 
@@ -46,7 +46,7 @@ type ManifestResponse struct {
 	} `json:"manifests"`
 }
 
-type ConfigBlob struct {
+type Config struct {
 	Architecture string `json:"architecture"`
 	Config       struct {
 		Cmd        []string `json:"Cmd"`
@@ -77,17 +77,17 @@ type Client struct {
 func NewClient(ref Reference) (*Client, error) {
 	c := &Client{
 		httpClient:  &http.Client{},
-		registryURL: ResolveRegistryURL(ref.Registry),
+		registryURL: apiURL(ref.Registry),
 		repository:  ref.Repository,
 	}
 
-	if err := c.Authenticate(); err != nil {
+	if err := c.authenticate(); err != nil {
 		return nil, fmt.Errorf("failed to authenticate: %w", err)
 	}
 	return c, nil
 }
 
-func ResolveRegistryURL(registry string) string {
+func apiURL(registry string) string {
 	switch registry {
 	case "docker.io", "index.docker.io":
 		return "https://registry-1.docker.io/v2/"
@@ -96,7 +96,7 @@ func ResolveRegistryURL(registry string) string {
 	}
 }
 
-func ParseAuthChallenge(header string) (realm, service string) {
+func parseAuthChallenge(header string) (realm, service string) {
 	header = strings.TrimPrefix(header, "Bearer ")
 	parts := strings.Split(header, ",")
 
@@ -111,7 +111,7 @@ func ParseAuthChallenge(header string) (realm, service string) {
 	return realm, service
 }
 
-func (c *Client) NewRequest(method, endpoint string) (*http.Request, error) {
+func (c *Client) newRequest(method, endpoint string) (*http.Request, error) {
 	req, err := http.NewRequest(method, c.registryURL+c.repository+endpoint, nil)
 	if err != nil {
 		return nil, err
@@ -122,7 +122,7 @@ func (c *Client) NewRequest(method, endpoint string) (*http.Request, error) {
 	return req, nil
 }
 
-func (c *Client) Authenticate() error {
+func (c *Client) authenticate() error {
 	pingURL := c.registryURL
 	pingResp, err := c.httpClient.Get(pingURL)
 	if err != nil {
@@ -143,7 +143,7 @@ func (c *Client) Authenticate() error {
 		return errors.New("registry returned 401 but no Www-Authenticate header")
 	}
 
-	realm, service := ParseAuthChallenge(authHeader)
+	realm, service := parseAuthChallenge(authHeader)
 	if realm == "" {
 		return errors.New("could not find 'realm' in Www-Authenticate header")
 	}
@@ -162,7 +162,7 @@ func (c *Client) Authenticate() error {
 		return fmt.Errorf("auth service returned status: %d", tokenResp.StatusCode)
 	}
 
-	var authResp AuthResponse
+	var authResp authResponse
 	if err := json.NewDecoder(tokenResp.Body).Decode(&authResp); err != nil {
 		return err
 	}
@@ -172,14 +172,14 @@ func (c *Client) Authenticate() error {
 }
 
 type ManifestResult struct {
-	Manifest *ManifestResponse
+	Manifest *Manifest
 	RawBytes []byte
 	Digest   string
 }
 
-// GetManifest retrieves the manifest for a tag or digest. Auto-resolves multi-arch.
-func (c *Client) GetManifest(reference string) (*ManifestResult, error) {
-	req, err := c.NewRequest("GET", "/manifests/"+reference)
+// Manifest retrieves the manifest for a tag or digest. Auto-resolves multi-arch.
+func (c *Client) Manifest(reference string) (*ManifestResult, error) {
+	req, err := c.newRequest("GET", "/manifests/"+reference)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +211,7 @@ func (c *Client) GetManifest(reference string) (*ManifestResult, error) {
 		return nil, err
 	}
 
-	var manifest ManifestResponse
+	var manifest Manifest
 	if err := json.Unmarshal(bodyBytes, &manifest); err != nil {
 		return nil, err
 	}
@@ -220,7 +220,7 @@ func (c *Client) GetManifest(reference string) (*ManifestResult, error) {
 	if len(manifest.Manifests) > 0 {
 		for _, m := range manifest.Manifests {
 			if m.Platform.Architecture == runtime.GOARCH && m.Platform.OS == runtime.GOOS {
-				return c.GetManifest(m.Digest)
+				return c.Manifest(m.Digest)
 			}
 		}
 		return nil, fmt.Errorf("could not find image version for OS:%s ARCH:%s",
@@ -242,8 +242,8 @@ func (c *Client) GetManifest(reference string) (*ManifestResult, error) {
 	}, nil
 }
 
-func (c *Client) GetConfig(digest string, size int64) (*ConfigBlob, []byte, error) {
-	req, err := c.NewRequest("GET", "/blobs/"+digest)
+func (c *Client) Config(digest string, size int64) (*Config, []byte, error) {
+	req, err := c.newRequest("GET", "/blobs/"+digest)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -275,7 +275,7 @@ func (c *Client) GetConfig(digest string, size int64) (*ConfigBlob, []byte, erro
 		return nil, nil, fmt.Errorf("config digest don't match")
 	}
 
-	var conf ConfigBlob
+	var conf Config
 	if err := json.Unmarshal(buf, &conf); err != nil {
 		return nil, nil, fmt.Errorf("failed to unmarshal json: %w", err)
 	}
@@ -283,8 +283,8 @@ func (c *Client) GetConfig(digest string, size int64) (*ConfigBlob, []byte, erro
 	return &conf, buf, nil
 }
 
-func (c *Client) DownloadLayer(digest string, expectedSize int64, dest io.Writer) error {
-	req, err := c.NewRequest("GET", "/blobs/"+digest)
+func (c *Client) Blob(digest string, expectedSize int64, dest io.Writer) error {
+	req, err := c.newRequest("GET", "/blobs/"+digest)
 	if err != nil {
 		return err
 	}

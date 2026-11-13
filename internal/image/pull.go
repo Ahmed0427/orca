@@ -18,7 +18,7 @@ func PullImage(ref registry.Reference) error {
 	if ref.Digest != "" {
 		tagOrDigest = ref.Digest
 	}
-	manifestResult, err := client.GetManifest(tagOrDigest)
+	manifestResult, err := client.Manifest(tagOrDigest)
 	if err != nil {
 		return fmt.Errorf("failed to get manifest: %w", err)
 	}
@@ -29,7 +29,7 @@ func PullImage(ref registry.Reference) error {
 	}
 
 	confDigest := manifestResult.Manifest.Config.Digest
-	conf, confBytes, err := client.GetConfig(confDigest, manifestResult.Manifest.Config.Size)
+	conf, confBytes, err := client.Config(confDigest, manifestResult.Manifest.Config.Size)
 	if err != nil {
 		return fmt.Errorf("failed to get config: %w", err)
 	}
@@ -64,7 +64,7 @@ func PullImage(ref registry.Reference) error {
 			defer dst.Close()
 
 			proxy := ProgressProxy{Task: task, Layout: mp, Writer: dst}
-			if err := client.DownloadLayer(task.ID, task.Total, proxy); err != nil {
+			if err := client.Blob(task.ID, task.Total, proxy); err != nil {
 				return fmt.Errorf("failed to download layer %s: %w", task.ID, err)
 			}
 			return nil

@@ -252,7 +252,7 @@ func CreateContainerDir() (string, error) {
 	return id, nil
 }
 
-func MountOverlay(id, tag string, cfg *registry.ConfigBlob) error {
+func MountOverlay(id, tag string, cfg *registry.Config) error {
 	var lowers []string
 	for _, diffID := range cfg.Rootfs.DiffIds {
 		layerID := image.LayerID(diffID)

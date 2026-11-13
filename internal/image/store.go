@@ -169,7 +169,7 @@ func SaveManifest(ref string, raw []byte) error {
 	return writeTags(tags)
 }
 
-func ReadManifest(ref string) (*registry.ManifestResponse, error) {
+func ReadManifest(ref string) (*registry.Manifest, error) {
 	digest, err := resolveTag(ref)
 	if err != nil {
 		return nil, err
@@ -178,7 +178,7 @@ func ReadManifest(ref string) (*registry.ManifestResponse, error) {
 	if err != nil {
 		return nil, fmt.Errorf("image corrupted: manifest blob missing: %w", err)
 	}
-	manifest := &registry.ManifestResponse{}
+	manifest := &registry.Manifest{}
 	if err := json.Unmarshal(manifestBytes, manifest); err != nil {
 		return nil, fmt.Errorf("image corrupted: invalid manifest JSON: %w", err)
 	}
@@ -198,12 +198,12 @@ func GetManifestSize(ref string) (int64, error) {
 	return info.Size(), nil
 }
 
-func ReadConfig(digest string) (*registry.ConfigBlob, error) {
+func ReadConfig(digest string) (*registry.Config, error) {
 	configBytes, err := os.ReadFile(BlobPath(digest))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
-	config := &registry.ConfigBlob{}
+	config := &registry.Config{}
 	if err := json.Unmarshal(configBytes, config); err != nil {
 		return nil, fmt.Errorf("image corrupted: invalid config JSON: %w", err)
 	}
