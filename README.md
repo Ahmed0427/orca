@@ -32,6 +32,7 @@ make # go build
 
 ```bash
 make test # unit tests, no root needed
+make lint # needs golangci-lint v2: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 make e2e  # pulls busybox and runs real containers (asks for sudo)
 ```
 

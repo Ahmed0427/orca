@@ -1,0 +1,58 @@
+version: "2"
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose     # HTTP response bodies are closed
+    - copyloopvar
+    - dupl          # copy-pasted blocks
+    - errorlint     # errors.As/Is instead of type asserts and ==
+    - gocritic
+    - intrange
+    - misspell
+    - nilerr        # returning nil after checking err != nil
+    - nolintlint    # every //nolint needs a reason
+    - predeclared   # shadowing builtins like len, min, new
+    - revive
+    - unconvert     # pointless type conversions
+    - unparam       # params/results that are always the same
+    - usestdlibvars
+    - wastedassign
+  settings:
+    errcheck:
+      check-type-assertions: true
+      exclude-functions:
+        # Closing something we only read can't lose data. Closing a file we
+        # wrote must still be checked, by hand.
+        - (io.Closer).Close
+        - (io.ReadCloser).Close
+        - (*os.File).Close
+        - (*compress/gzip.Reader).Close
+        - golang.org/x/sys/unix.Close
+        # with flag.ExitOnError, Parse exits instead of returning an error
+        - (*flag.FlagSet).Parse
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # struct field order for memory: noise here
+        - shadow # flags the idiomatic `if err := f(); err != nil` inside functions that have an err
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: unused-parameter
+        - name: unused-receiver
+        - name: unreachable-code
+        - name: early-return
+        - name: indent-error-flow
+        - name: superfluous-else
+        - name: var-naming
+        - name: error-strings
+        - name: errorf
+        - name: redefines-builtin-id
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
