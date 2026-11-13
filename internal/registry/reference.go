@@ -15,13 +15,21 @@ type Reference struct {
 	Registry   string
 	Repository string
 	Tag        string
+	Digest     string
 }
 
 func ParseReference(s string) (Reference, error) {
-	r := Reference{Tag: DefaultTag}
+	var r Reference
+	if i := strings.Index(s, "@"); i != -1 {
+		r.Digest = s[i+1:]
+		s = s[:i]
+	}
 	if i := strings.LastIndex(s, ":"); i != -1 && !strings.Contains(s[i:], "/") {
 		r.Tag = s[i+1:]
 		s = s[:i]
+	}
+	if r.Tag == "" && r.Digest == "" {
+		r.Tag = DefaultTag
 	}
 
 	parts := strings.Split(s, "/")
@@ -40,7 +48,14 @@ func ParseReference(s string) (Reference, error) {
 }
 
 func (r Reference) String() string {
-	return r.Registry + "/" + r.Repository + ":" + r.Tag
+	s := r.Registry + "/" + r.Repository
+	if r.Tag != "" {
+		s += ":" + r.Tag
+	}
+	if r.Digest != "" {
+		s += "@" + r.Digest
+	}
+	return s
 }
 
 func ParseImageTarget(targetImage string) (registry, namespace, repo, tag string) {
