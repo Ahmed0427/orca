@@ -65,14 +65,15 @@ func (s *Store) writeTags(tags map[string]string) error {
 	return os.Rename(tmp, s.tagsFile())
 }
 
-// lockTags takes an exclusive lock that's released when unlock is called.
-// The lock is on a separate file because writeTags replaces tags.json.
-func (s *Store) lockTags() (unlock func(), err error) {
-	f, err := os.OpenFile(filepath.Join(s.root, "tags.lock"), os.O_CREATE|os.O_RDWR, 0644)
+// lock takes a flock on the file root/name, released when unlock is called.
+// how is unix.LOCK_EX (one holder) or unix.LOCK_SH (many holders).
+// Tags use tags.lock, not tags.json, because writeTags replaces tags.json.
+func (s *Store) lock(name string, how int) (unlock func(), err error) {
+	f, err := os.OpenFile(filepath.Join(s.root, name), os.O_CREATE|os.O_RDWR, 0644)
 	if err != nil {
 		return nil, err
 	}
-	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
+	if err := unix.Flock(int(f.Fd()), how); err != nil {
 		f.Close()
 		return nil, err
 	}
@@ -138,7 +139,7 @@ func (s *Store) saveManifest(ref string, raw []byte) error {
 	if err := os.WriteFile(s.blobPath(digest), raw, 0644); err != nil {
 		return fmt.Errorf("failed to write manifest blob: %w", err)
 	}
-	unlock, err := s.lockTags()
+	unlock, err := s.lock("tags.lock", unix.LOCK_EX)
 	if err != nil {
 		return err
 	}
@@ -253,7 +254,7 @@ func (s *Store) Verify(ref string) error {
 }
 
 func (s *Store) Remove(ref string) error {
-	unlock, err := s.lockTags()
+	unlock, err := s.lock("tags.lock", unix.LOCK_EX)
 	if err != nil {
 		return err
 	}
