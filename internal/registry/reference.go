@@ -2,6 +2,7 @@ package registry
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -18,15 +19,29 @@ type Reference struct {
 	Digest     string
 }
 
+var (
+	componentRe = regexp.MustCompile(`^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$`)
+	tagRe       = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
+	digestRe    = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+)
+
 func ParseReference(s string) (Reference, error) {
+	invalid := fmt.Errorf("invalid image reference %q", s)
+
 	var r Reference
 	if i := strings.Index(s, "@"); i != -1 {
 		r.Digest = s[i+1:]
 		s = s[:i]
+		if !digestRe.MatchString(r.Digest) {
+			return Reference{}, invalid
+		}
 	}
 	if i := strings.LastIndex(s, ":"); i != -1 && !strings.Contains(s[i:], "/") {
 		r.Tag = s[i+1:]
 		s = s[:i]
+		if !tagRe.MatchString(r.Tag) {
+			return Reference{}, invalid
+		}
 	}
 	if r.Tag == "" && r.Digest == "" {
 		r.Tag = DefaultTag
@@ -42,6 +57,11 @@ func ParseReference(s string) (Reference, error) {
 
 	if len(parts) == 1 && r.Registry == DefaultRegistry {
 		parts = append([]string{DefaultNamespace}, parts...)
+	}
+	for _, p := range parts {
+		if !componentRe.MatchString(p) {
+			return Reference{}, invalid
+		}
 	}
 	r.Repository = strings.Join(parts, "/")
 	return r, nil

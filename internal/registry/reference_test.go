@@ -56,3 +56,20 @@ func TestReferenceString(t *testing.T) {
 		}
 	}
 }
+
+func TestParseReferenceInvalid(t *testing.T) {
+	for _, in := range []string{
+		"",
+		"Alpine",
+		"alpine:",
+		"user//app",
+		"/alpine",
+		"alpine@",
+		"alpine@sha256:xyz",
+		"alpine:" + strings.Repeat("a", 129),
+	} {
+		if _, err := ParseReference(in); err == nil {
+			t.Errorf("ParseReference(%q) succeeded, want error", in)
+		}
+	}
+}
