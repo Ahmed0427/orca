@@ -22,12 +22,12 @@ func TestResolveUser(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.spec, func(t *testing.T) {
-			uid, gid, err := resolveUser(tt.spec, passwd, group)
+			u, err := resolveUser(tt.spec, passwd, group)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("resolveUser(%q) error = %v, wantErr %v", tt.spec, err, tt.wantErr)
 			}
-			if !tt.wantErr && (uid != tt.uid || gid != tt.gid) {
-				t.Errorf("resolveUser(%q) = %d:%d, want %d:%d", tt.spec, uid, gid, tt.uid, tt.gid)
+			if !tt.wantErr && (u.uid != tt.uid || u.gid != tt.gid) {
+				t.Errorf("resolveUser(%q) = %d:%d, want %d:%d", tt.spec, u.uid, u.gid, tt.uid, tt.gid)
 			}
 		})
 	}

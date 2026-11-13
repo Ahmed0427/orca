@@ -7,30 +7,36 @@ import (
 	"strings"
 )
 
+// user is who the container's process runs as.
+type user struct {
+	uid, gid int
+}
+
 // resolveUser turns an image's User ("name", "uid", "name:group",
 // "uid:gid"…) into numbers, using the contents of the container's
 // /etc/passwd and /etc/group. Without a group, a listed user gets its
 // primary group from passwd, and an unlisted uid gets group 0, like Docker.
-func resolveUser(spec, passwd, group string) (uid, gid int, err error) {
+func resolveUser(spec, passwd, group string) (user, error) {
+	var u user
 	if spec == "" {
-		return 0, 0, nil
+		return u, nil
 	}
 	userPart, groupPart, hasGroup := strings.Cut(spec, ":")
 	uid, fields, err := lookupID(userPart, passwd)
 	if err != nil {
-		return 0, 0, fmt.Errorf("user %q: %w", userPart, err)
+		return u, fmt.Errorf("user %q: %w", userPart, err)
 	}
+	u.uid = uid
 	if hasGroup {
-		gid, _, err = lookupID(groupPart, group)
-		if err != nil {
-			return 0, 0, fmt.Errorf("group %q: %w", groupPart, err)
+		if u.gid, _, err = lookupID(groupPart, group); err != nil {
+			return u, fmt.Errorf("group %q: %w", groupPart, err)
 		}
 	} else if fields != nil {
-		if gid, err = strconv.Atoi(fields[3]); err != nil {
-			return 0, 0, fmt.Errorf("bad passwd line for %q: %w", userPart, err)
+		if u.gid, err = strconv.Atoi(fields[3]); err != nil {
+			return u, fmt.Errorf("bad passwd line for %q: %w", userPart, err)
 		}
 	}
-	return uid, gid, nil
+	return u, nil
 }
 
 // lookupID finds a name or number in a passwd or group file, both

@@ -83,7 +83,7 @@ func switchUser(spec string) error {
 	if err != nil {
 		return err
 	}
-	uid, gid, err := resolveUser(spec, passwd, group)
+	u, err := resolveUser(spec, passwd, group)
 	if err != nil {
 		return err
 	}
@@ -91,10 +91,10 @@ func switchUser(spec string) error {
 	if err := syscall.Setgroups(nil); err != nil {
 		return fmt.Errorf("failed to clear groups: %w", err)
 	}
-	if err := syscall.Setgid(gid); err != nil {
+	if err := syscall.Setgid(u.gid); err != nil {
 		return fmt.Errorf("failed to set group: %w", err)
 	}
-	if err := syscall.Setuid(uid); err != nil {
+	if err := syscall.Setuid(u.uid); err != nil {
 		return fmt.Errorf("failed to set user: %w", err)
 	}
 	return nil
