@@ -55,7 +55,11 @@ func (g *Cgroup) setLimits(l Limits) error {
 		return fmt.Errorf("failed to write pids.max: %w", err)
 	}
 	if l.CPU != "" {
-		if err := write("cpu.max", l.CPU); err != nil {
+		val, err := cpuMax(l.CPU)
+		if err != nil {
+			return err
+		}
+		if err := write("cpu.max", val); err != nil {
 			return fmt.Errorf("failed to write cpu.max: %w", err)
 		}
 	}
@@ -94,4 +98,16 @@ func ifEmpty(s, def string) string {
 		return def
 	}
 	return s
+}
+
+// cpuMax turns a CPU count like "1.5" into cpu.max's "<quota> <period>"
+// format: the cgroup may run 150000µs out of every 100000µs.
+func cpuMax(cpus string) (string, error) {
+	const period = 100000
+	n, err := strconv.ParseFloat(cpus, 64)
+	quota := int(n * period)
+	if err != nil || quota < 1000 {
+		return "", fmt.Errorf("invalid CPU limit %q", cpus)
+	}
+	return fmt.Sprintf("%d %d", quota, period), nil
 }
