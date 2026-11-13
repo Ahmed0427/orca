@@ -296,16 +296,14 @@ func (s *Store) prune() ([]string, error) {
 		return nil, err
 	}
 
+	// A damaged image keeps whatever it still has until it's removed,
+	// so a failed read only stops marking more of it.
 	for ref, manifestDigest := range tags {
-		if err := s.Verify(ref); err != nil {
-			continue
-		}
+		activeBlobs[manifestDigest] = true
 		manifest, err := s.readManifest(ref)
 		if err != nil {
 			continue
 		}
-
-		activeBlobs[manifestDigest] = true
 		activeBlobs[manifest.Config.Digest] = true
 		config, err := s.readConfig(manifest.Config.Digest)
 		if err != nil {

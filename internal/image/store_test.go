@@ -146,3 +146,22 @@ func TestConcurrentSaveKeepsAllTags(t *testing.T) {
 		t.Errorf("got %d tags, want %d (concurrent saves overwrote each other)", len(images), n)
 	}
 }
+
+func TestPruneKeepsImageThatFailsVerify(t *testing.T) {
+	s := setupStore(t)
+	ref := "docker.io/library/alpine:latest"
+	manifestDigest, configDigest := saveFakeImage(t, s, ref)
+	if err := os.RemoveAll(s.layerPath(layerID("sha256:aaaaaaaaaaaaaaaa"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Verify(ref); err == nil {
+		t.Fatal("want Verify to fail after deleting the layer")
+	}
+
+	if err := s.Prune(); err != nil {
+		t.Fatal(err)
+	}
+	if !s.blobExists(manifestDigest) || !s.blobExists(configDigest) {
+		t.Fatal("prune deleted blobs of a tagged image that fails Verify")
+	}
+}
