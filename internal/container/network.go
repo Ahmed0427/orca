@@ -9,12 +9,18 @@ import (
 )
 
 const (
-	BridgeName    = "orca0"
 	IPForwardFile = "/proc/sys/net/ipv4/ip_forward"
-	BridgeIP      = "10.200.0.1/24"
-	SubnetCIDR    = "10.200.0.0/24"
 	StartIP       = 2
 )
+
+// Bridge is the host-side virtual switch every container is plugged into.
+type Bridge struct {
+	Name   string
+	IP     string // the bridge's own address, which containers use as gateway
+	Subnet string
+}
+
+var DefaultBridge = Bridge{Name: "orca0", IP: "10.200.0.1/24", Subnet: "10.200.0.0/24"}
 
 func RunCmd(name string, args ...string) {
 	cmd := exec.Command(name, args...)
@@ -35,7 +41,7 @@ func RunCmdSilent(name string, args ...string) error {
 func CreateContainerNet(c *Container) {
 	id := c.ID
 
-	EnsureBridge()
+	DefaultBridge.Ensure()
 
 	name := id
 	if len(id) > 8 {
@@ -52,7 +58,7 @@ func CreateContainerNet(c *Container) {
 	RunCmd("ip", "link", "set", peerVeth, "netns", name)
 	RunCmd("ip", "netns", "exec", name, "ip", "link", "set", peerVeth, "name", "eth0")
 
-	RunCmd("ip", "link", "set", hostVeth, "master", BridgeName)
+	RunCmd("ip", "link", "set", hostVeth, "master", DefaultBridge.Name)
 	RunCmd("ip", "link", "set", hostVeth, "up")
 
 	ip := AllocateIP()
@@ -69,17 +75,17 @@ func CreateContainerNet(c *Container) {
 	RunCmd("ip", "netns", "exec", name,
 		"ip", "link", "set", "lo", "up")
 
-	gateway := strings.Split(BridgeIP, "/")[0]
+	gateway := strings.Split(DefaultBridge.IP, "/")[0]
 
 	RunCmd("ip", "netns", "exec", name,
 		"ip", "route", "add", "default", "via", gateway)
 }
 
-func EnsureBridge() {
-	if err := exec.Command("ip", "link", "show", BridgeName).Run(); err != nil {
-		RunCmd("ip", "link", "add", "name", BridgeName, "type", "bridge")
-		RunCmd("ip", "addr", "add", BridgeIP, "dev", BridgeName)
-		RunCmd("ip", "link", "set", BridgeName, "up")
+func (br Bridge) Ensure() {
+	if err := exec.Command("ip", "link", "show", br.Name).Run(); err != nil {
+		RunCmd("ip", "link", "add", "name", br.Name, "type", "bridge")
+		RunCmd("ip", "addr", "add", br.IP, "dev", br.Name)
+		RunCmd("ip", "link", "set", br.Name, "up")
 	}
 
 	if err := os.WriteFile(IPForwardFile, []byte("1"), 0644); err != nil {
@@ -87,7 +93,7 @@ func EnsureBridge() {
 	}
 
 	_ = RunCmdSilent("sysctl", "-w", "net.ipv4.conf.all.route_localnet=1")
-	_ = RunCmdSilent("sysctl", "-w", "net.ipv4.conf."+BridgeName+".route_localnet=1")
+	_ = RunCmdSilent("sysctl", "-w", "net.ipv4.conf."+br.Name+".route_localnet=1")
 
 	_ = RunCmdSilent("iptables", "-t", "nat", "-N", "ORCA-DNAT")
 
@@ -103,25 +109,25 @@ func EnsureBridge() {
 		"-j", "ORCA-DNAT",
 	)
 
-	SetupForwardRules()
-	SetupMasquerade()
+	br.forwardRules()
+	br.masquerade()
 }
 
-func SetupForwardRules() {
-	b := BridgeName
+func (br Bridge) forwardRules() {
+	b := br.Name
 	AddRuleIfMissing("filter", "FORWARD", "-i", b, "-o", b, "-j", "ACCEPT")
 	AddRuleIfMissing("filter", "FORWARD", "-i", b, "!", "-o", b, "-j", "ACCEPT")
 	AddRuleIfMissing("filter", "FORWARD", "-o", b, "-j", "ACCEPT")
 }
 
-func SetupMasquerade() {
+func (br Bridge) masquerade() {
 	// container traffic going outbound
 	AddRuleIfMissing("nat", "POSTROUTING",
-		"-s", SubnetCIDR, "!", "-o", BridgeName, "-j", "MASQUERADE")
+		"-s", br.Subnet, "!", "-o", br.Name, "-j", "MASQUERADE")
 
 	// masquerade traffic originating from host localhost to the container
 	AddRuleIfMissing("nat", "POSTROUTING",
-		"-o", BridgeName, "-m", "addrtype", "--src-type", "LOCAL", "-j", "MASQUERADE")
+		"-o", br.Name, "-m", "addrtype", "--src-type", "LOCAL", "-j", "MASQUERADE")
 }
 
 func SetupPortMapping(containerIP, portMap string) {
@@ -231,7 +237,7 @@ func CleanupContainerNet(id string, portMap string) {
 	}
 }
 
-func CleanupNet() {
+func (br Bridge) Teardown() {
 	entries, _ := os.ReadDir("/var/run/netns")
 	for _, e := range entries {
 		ns := e.Name()
@@ -243,7 +249,7 @@ func CleanupNet() {
 		_ = RunCmdSilent("ip", "netns", "del", ns)
 	}
 
-	b := BridgeName
+	b := br.Name
 
 	_ = RunCmdSilent("iptables",
 		"-t", "nat",
@@ -265,7 +271,7 @@ func CleanupNet() {
 
 	_ = RunCmdSilent("iptables",
 		"-t", "nat",
-		"-D", "POSTROUTING", "-s", SubnetCIDR,
+		"-D", "POSTROUTING", "-s", br.Subnet,
 		"!", "-o", b,
 		"-j", "MASQUERADE",
 	)

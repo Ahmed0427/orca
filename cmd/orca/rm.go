@@ -31,7 +31,7 @@ func rmCommand(args []string) {
 				log.Fatalf("remove conatiner failed: %v", err)
 			}
 		}
-		container.CleanupNet()
+		container.DefaultBridge.Teardown()
 		fmt.Println("all containers are removed")
 		return
 	}
