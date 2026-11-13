@@ -17,7 +17,7 @@ func containersCommand(args []string) {
 	}
 	containers, err := container.IDs()
 	if err != nil {
-		log.Fatalf("failed to list containers: %v\n", err)
+		log.Fatalf("failed to list containers: %v", err)
 	}
 	if len(containers) == 0 {
 		fmt.Println("No containers found.")

@@ -12,6 +12,6 @@ func pruneCommand(args []string) {
 		return
 	}
 	if err := openStore().Prune(); err != nil {
-		log.Fatalf("pruning failed: %v\n", err)
+		log.Fatalf("pruning failed: %v", err)
 	}
 }

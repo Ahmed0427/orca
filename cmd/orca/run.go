@@ -18,7 +18,7 @@ func runCommand(args []string) {
 	}
 
 	detach := flags.Bool("d", false, "Run container in background and print container ID")
-	portMap := flags.String("p", "", "port mapping")
+	portMap := flags.String("p", "", "Publish a port (hostPort:containerPort)")
 	memory := flags.String("memory", "", "Memory limit (e.g. 256m)")
 	cpu := flags.String("cpu", "", "CPU limit (e.g. 1.5 or 0.5)")
 	pids := flags.String("pids", "", "Maximum number of processes")

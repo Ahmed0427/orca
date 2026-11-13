@@ -77,7 +77,7 @@ func (s *Store) Pull(ref registry.Reference) error {
 	fmt.Print("Extracting layers... ")
 
 	for i, l := range manifestResult.Manifest.Layers {
-		diffID := conf.Rootfs.DiffIds[i]
+		diffID := conf.Rootfs.DiffIDs[i]
 		id := layerID(diffID)
 
 		if s.layerExists(id) {
@@ -115,5 +115,4 @@ func (s *Store) Pull(ref registry.Reference) error {
 
 	fmt.Println("Done")
 	return nil
-
 }

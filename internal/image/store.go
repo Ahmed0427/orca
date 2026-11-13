@@ -243,7 +243,7 @@ func (s *Store) Verify(ref string) error {
 		return err
 	}
 
-	for _, diffID := range config.Rootfs.DiffIds {
+	for _, diffID := range config.Rootfs.DiffIDs {
 		id := layerID(diffID)
 		if !pathExists(s.layerPath(id)) {
 			return fmt.Errorf("%w: missing layer directory with ID: %s", ErrCorrupted, id)
@@ -312,7 +312,7 @@ func (s *Store) prune() ([]string, error) {
 			continue
 		}
 
-		for _, diffID := range config.Rootfs.DiffIds {
+		for _, diffID := range config.Rootfs.DiffIDs {
 			activeLayers[layerID(diffID)] = true
 		}
 	}

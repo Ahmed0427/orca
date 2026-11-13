@@ -31,8 +31,8 @@ func Init(id string) error {
 		return fmt.Errorf("failed to mount procfs: %w", err)
 	}
 
-	hostResolv := "/etc/resolv.conf"
-	if err := os.WriteFile(hostResolv, []byte("nameserver 1.1.1.1"), 0644); err != nil {
+	resolvConf := "/etc/resolv.conf"
+	if err := os.WriteFile(resolvConf, []byte("nameserver 1.1.1.1"), 0644); err != nil {
 		return fmt.Errorf("failed to write container resolv.conf: %w", err)
 	}
 

@@ -12,14 +12,14 @@ import (
 
 func setupStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := OpenStore(t.TempDir()) // deleted automatically after the test
+	s, err := OpenStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
 }
 
-// saveFakeImage writes the smallest image VerifyImage accepts:
+// saveFakeImage writes the smallest image Verify accepts:
 // a config blob, one layer dir, and a manifest pointing at them.
 func saveFakeImage(t *testing.T, s *Store, ref string) (manifestDigest, configDigest string) {
 	t.Helper()

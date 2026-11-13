@@ -16,7 +16,7 @@ func imagesCommand(args []string) {
 	store := openStore()
 	images, err := store.List()
 	if err != nil {
-		log.Fatalf("failed to list images: %v\n", err)
+		log.Fatalf("failed to list images: %v", err)
 	}
 	if len(images) == 0 {
 		fmt.Println("No images found.")

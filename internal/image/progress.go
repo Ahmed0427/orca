@@ -67,11 +67,11 @@ func (mp *MultiProgress) Render() {
 		empty := barWidth - filled
 
 		barStr := strings.Repeat("=", filled) + strings.Repeat(" ", empty)
-		formatedTransferred := FormatBytes(task.Transferred)
-		formatedTotal := FormatBytes(task.Total)
+		formattedTransferred := FormatBytes(task.Transferred)
+		formattedTotal := FormatBytes(task.Total)
 
-		sb.WriteString(fmt.Sprintf("\033[K%s [%s] %3.0f%% (%s/%s)\n",
-			task.Title, barStr, pct, formatedTransferred, formatedTotal))
+		fmt.Fprintf(&sb, "\033[K%s [%s] %3.0f%% (%s/%s)\n",
+			task.Title, barStr, pct, formattedTransferred, formattedTotal)
 		currentLines++
 	}
 

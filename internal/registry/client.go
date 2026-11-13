@@ -62,7 +62,7 @@ type Config struct {
 	} `json:"history"`
 	Os     string `json:"os"`
 	Rootfs struct {
-		DiffIds []string `json:"diff_ids"`
+		DiffIDs []string `json:"diff_ids"`
 		Type    string   `json:"type"`
 	} `json:"rootfs"`
 }

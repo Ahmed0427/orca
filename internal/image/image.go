@@ -29,7 +29,7 @@ func (s *Store) Get(ref string) (*Image, error) {
 // which is the order overlayfs expects in lowerdir.
 func (i *Image) LayerDirs() ([]string, error) {
 	var dirs []string
-	for _, diffID := range i.Config.Rootfs.DiffIds {
+	for _, diffID := range i.Config.Rootfs.DiffIDs {
 		dir := i.store.layerPath(layerID(diffID))
 		if !pathExists(dir) {
 			return nil, fmt.Errorf("layer %s missing", dir)

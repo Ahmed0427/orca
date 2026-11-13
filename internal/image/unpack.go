@@ -66,7 +66,7 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 				return fmt.Errorf("failed to create directory: %w", err)
 			}
 
-		case tar.TypeReg, tar.TypeRegA:
+		case tar.TypeReg:
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory: %w", err)
 			}

@@ -34,8 +34,6 @@ func runCmd(name string, args ...string) {
 
 func runCmdSilent(name string, args ...string) error {
 	cmd := exec.Command(name, args...)
-	cmd.Stdout = nil
-	cmd.Stderr = nil
 	return cmd.Run()
 }
 
@@ -101,7 +99,7 @@ func (br Bridge) ensure() {
 	}
 
 	if err := os.WriteFile(ipForwardFile, []byte("1"), 0644); err != nil {
-		log.Printf("Warning: could not enable ip_forward: %v", err)
+		log.Printf("warning: could not enable ip_forward: %v", err)
 	}
 
 	_ = runCmdSilent("sysctl", "-w", "net.ipv4.conf.all.route_localnet=1")

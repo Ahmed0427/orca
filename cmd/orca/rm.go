@@ -13,7 +13,7 @@ import (
 func rmCommand(args []string) {
 	flags := flag.NewFlagSet("rm", flag.ExitOnError)
 	flags.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: %s rm IMAGE\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s rm IMAGE|CONTAINER_ID|all\n", os.Args[0])
 	}
 	flags.Parse(args)
 	if flags.NArg() < 1 {
@@ -24,11 +24,11 @@ func rmCommand(args []string) {
 	if flags.Arg(0) == "all" {
 		containers, err := container.IDs()
 		if err != nil {
-			log.Fatalf("failed to remove all containers: %v\n", err)
+			log.Fatalf("failed to remove all containers: %v", err)
 		}
 		for _, id := range containers {
 			if err := container.Remove(id); err != nil {
-				log.Fatalf("remove conatiner failed: %v", err)
+				log.Fatalf("remove container failed: %v", err)
 			}
 		}
 		container.DefaultBridge.Teardown()
@@ -44,9 +44,9 @@ func rmCommand(args []string) {
 		fmt.Printf("image %s is removed\n", flags.Arg(0))
 	} else {
 		if err := container.Remove(flags.Arg(0)); err != nil {
-			log.Fatalf("remove conatiner failed: %v", err)
+			log.Fatalf("remove container failed: %v", err)
 		}
-		fmt.Printf("conatiner with ID %s is removed\n", flags.Arg(0))
+		fmt.Printf("container with ID %s is removed\n", flags.Arg(0))
 	}
 }
 
