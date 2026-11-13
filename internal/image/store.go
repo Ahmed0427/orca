@@ -254,6 +254,23 @@ func (s *Store) Verify(ref string) error {
 }
 
 func (s *Store) Remove(ref string) error {
+	if err := s.untag(ref); err != nil {
+		return err
+	}
+	fmt.Printf("Untagged: %s\n", ref)
+	deleted, err := s.prune()
+	if err != nil {
+		return fmt.Errorf("prune failed: %w", err)
+	}
+	for _, d := range deleted {
+		fmt.Printf("Deleted: %s\n", d)
+	}
+	return nil
+}
+
+// untag holds the tags lock only while editing tags. Holding it during
+// prune would deadlock with a Pull that holds gc.lock and waits for it.
+func (s *Store) untag(ref string) error {
 	unlock, err := s.lock("tags.lock", unix.LOCK_EX)
 	if err != nil {
 		return err
@@ -270,15 +287,6 @@ func (s *Store) Remove(ref string) error {
 	if err := s.writeTags(tags); err != nil {
 		return fmt.Errorf("failed to remove tag %s: %w", ref, err)
 	}
-	fmt.Printf("Untagged: %s\n", ref)
-	deleted, err := s.prune()
-	if err != nil {
-		return fmt.Errorf("prune failed: %w", err)
-	}
-	for _, d := range deleted {
-		fmt.Printf("Deleted: %s\n", d)
-	}
-
 	return nil
 }
 
@@ -288,6 +296,12 @@ func (s *Store) Prune() error {
 }
 
 func (s *Store) prune() ([]string, error) {
+	unlock, err := s.lock("gc.lock", unix.LOCK_EX)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
 	deleted := make([]string, 0)
 	activeBlobs := make(map[string]bool)
 	activeLayers := make(map[string]bool)

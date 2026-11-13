@@ -6,8 +6,10 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/ahmed0427/orca/internal/registry"
+	"golang.org/x/sys/unix"
 )
 
 func setupStore(t *testing.T) *Store {
@@ -163,5 +165,32 @@ func TestPruneKeepsImageThatFailsVerify(t *testing.T) {
 	}
 	if !s.blobExists(manifestDigest) || !s.blobExists(configDigest) {
 		t.Fatal("prune deleted blobs of a tagged image that fails Verify")
+	}
+}
+
+func TestPruneWaitsForRunningPull(t *testing.T) {
+	s := setupStore(t)
+	unlock, err := s.lock("gc.lock", unix.LOCK_SH) // what Pull holds
+	if err != nil {
+		t.Fatal(err)
+	}
+	half := s.blobPath("sha256:half-downloaded")
+	if err := os.WriteFile(half, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error)
+	go func() { done <- s.Prune() }()
+	select {
+	case err := <-done:
+		t.Fatalf("prune ran while a pull was in progress (err: %v)", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	unlock()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if s.blobExists("sha256:half-downloaded") {
+		t.Error("prune didn't delete the leftover blob once the pull ended")
 	}
 }

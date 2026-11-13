@@ -6,9 +6,18 @@ import (
 	"strings"
 
 	"github.com/ahmed0427/orca/internal/registry"
+	"golang.org/x/sys/unix"
 )
 
 func (s *Store) Pull(ref registry.Reference) error {
+	// many pulls can run at once, but prune waits for them, because
+	// their blobs and layers aren't tagged yet and would look unused
+	unlock, err := s.lock("gc.lock", unix.LOCK_SH)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	client, err := registry.NewClient(ref)
 	if err != nil {
 		return fmt.Errorf("failed to create client: %w", err)
