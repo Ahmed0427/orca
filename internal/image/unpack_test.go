@@ -10,12 +10,14 @@ import (
 )
 
 // layer builds a gzipped tar from headers; regular files get "data".
+// Entries belong to the test's user, the only owner it can chown to.
 func layer(t *testing.T, headers ...tar.Header) *bytes.Buffer {
 	t.Helper()
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	for _, h := range headers {
+		h.Uid, h.Gid = os.Getuid(), os.Getgid()
 		if h.Typeflag == tar.TypeReg {
 			h.Size = 4
 		}
@@ -94,5 +96,28 @@ func TestExtractLayerStaysInside(t *testing.T) {
 				t.Fatal("layer wrote outside its directory")
 			}
 		})
+	}
+}
+
+func TestExtractLayerKeepsModes(t *testing.T) {
+	dir := t.TempDir()
+	l := layer(t,
+		tar.Header{Name: "tmp/", Typeflag: tar.TypeDir, Mode: 01777},
+		tar.Header{Name: "shared", Typeflag: tar.TypeReg, Mode: 0666},
+	)
+	if err := extractLayer(l, dir); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]os.FileMode{
+		"tmp":    os.ModeDir | os.ModeSticky | 0777,
+		"shared": 0666,
+	} {
+		info, err := os.Stat(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode() != want {
+			t.Errorf("%s mode = %v, want %v", name, info.Mode(), want)
+		}
 	}
 }

@@ -204,3 +204,10 @@ func TestRunStartsInWorkingDir(t *testing.T) {
 		t.Errorf("pwd = %q, want /var/lib/haproxy", out)
 	}
 }
+
+func TestRunKeepsFileOwners(t *testing.T) {
+	removeNewContainers(t)
+	if out := orca(t, "run", realImage, "stat", "-c", "%U", "/var/lib/haproxy"); strings.TrimSpace(out) != "haproxy" {
+		t.Errorf("/var/lib/haproxy owner = %q, want haproxy", out)
+	}
+}

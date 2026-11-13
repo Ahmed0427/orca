@@ -104,6 +104,20 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 			if err := os.Link(old, target); err != nil {
 				return fmt.Errorf("failed to create link from %s to %s: %w", old, target, err)
 			}
+			continue // shares the owner and mode of the file it links to
+
+		default:
+			continue // devices and fifos aren't extracted
+		}
+
+		if err := os.Lchown(target, header.Uid, header.Gid); err != nil {
+			return fmt.Errorf("failed to set owner of %s: %w", target, err)
+		}
+		// after chown, which clears setuid; creating the file let the umask cut bits
+		if header.Typeflag != tar.TypeSymlink {
+			if err := os.Chmod(target, header.FileInfo().Mode()); err != nil {
+				return fmt.Errorf("failed to set mode of %s: %w", target, err)
+			}
 		}
 	}
 	return nil
