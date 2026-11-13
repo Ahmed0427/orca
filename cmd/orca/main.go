@@ -21,6 +21,9 @@ func main() {
 	// internal sentinel commands
 	switch cmd {
 	case "_init_":
+		if len(os.Args) < 3 {
+			log.Fatal("_init_ requires container id")
+		}
 		if err := container.Init(os.Args[2]); err != nil {
 			log.Printf("_init_ failed: %v", err)
 			os.Exit(1)

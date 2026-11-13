@@ -1,6 +1,7 @@
 package container
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -35,16 +36,21 @@ func Init(id string) error {
 		return fmt.Errorf("failed to write container resolv.conf: %w", err)
 	}
 
+	if len(c.Cmd) == 0 {
+		return errors.New("no command given and the image has no default command")
+	}
 	path, err := exec.LookPath(c.Cmd[0])
 	if err != nil {
 		for _, dir := range []string{"/bin", "/usr/bin", "/sbin"} {
 			absPath := filepath.Join(dir, c.Cmd[0])
 			if _, statErr := os.Stat(absPath); statErr == nil {
 				path = absPath
-				err = nil
 				break
 			}
 		}
+	}
+	if path == "" {
+		return fmt.Errorf("command %q not found in the container", c.Cmd[0])
 	}
 	return syscall.Exec(path, c.Cmd, append(c.Env, "HOSTNAME="+c.ID))
 }

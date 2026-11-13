@@ -173,3 +173,14 @@ func TestRmKillsAllProcesses(t *testing.T) {
 		t.Errorf("cgroup %s still exists after rm", cgroup)
 	}
 }
+
+func TestRunMissingCommandFailsClearly(t *testing.T) {
+	removeNewContainers(t)
+	out, err := exec.Command(orcaBin, "run", testImage, "no-such-command").CombinedOutput()
+	if err == nil {
+		t.Fatal("run succeeded, want failure")
+	}
+	if !strings.Contains(string(out), `command "no-such-command" not found`) {
+		t.Errorf("unclear error:\n%s", out)
+	}
+}
