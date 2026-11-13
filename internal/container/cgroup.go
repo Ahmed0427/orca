@@ -66,10 +66,6 @@ func (g *Cgroup) setLimits(l Limits) error {
 	return nil
 }
 
-func (g *Cgroup) addProcess(pid int) error {
-	return os.WriteFile(filepath.Join(g.path, "cgroup.procs"), []byte(strconv.Itoa(pid)), 0644)
-}
-
 func (g *Cgroup) Destroy() error {
 	parentProcs := filepath.Join(cgroupRoot, "cgroup.procs")
 	var err error

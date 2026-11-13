@@ -94,26 +94,35 @@ func RunImage(img *image.Image, userCmd []string, opts RunOptions) (*Container, 
 	return c, StartAttached(c)
 }
 
+// start launches the container's first process and saves its host PID.
+func (c *Container) start(stdin io.Reader, stdout, stderr io.Writer) (*exec.Cmd, error) {
+	g, err := newCgroup(c.ID, c.Limits)
+	if err != nil {
+		return nil, err
+	}
+	cgroupDir, err := os.Open(g.path)
+	if err != nil {
+		return nil, err
+	}
+	defer cgroupDir.Close()
+
+	cmd := NewIsolatedCmd(c.ID)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
+	// the kernel creates the process inside the cgroup, so it never runs without limits
+	cmd.SysProcAttr.UseCgroupFD = true
+	cmd.SysProcAttr.CgroupFD = int(cgroupDir.Fd())
+
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start container: %w", err)
+	}
+	c.Pid = cmd.Process.Pid
+	return cmd, c.save()
+}
+
 func StartAttached(c *Container) error {
-	exeCmd := NewIsolatedCmd(c.ID)
-
-	exeCmd.Stdout = os.Stdout
-	exeCmd.Stderr = os.Stderr
-	exeCmd.Stdin = os.Stdin
-
-	if err := exeCmd.Start(); err != nil {
-		return fmt.Errorf("start container: %w", err)
-	}
-	c.Pid = exeCmd.Process.Pid
-	if err := c.save(); err != nil {
+	exeCmd, err := c.start(os.Stdin, os.Stdout, os.Stderr)
+	if err != nil {
 		return err
-	}
-
-	// Apply cgroups from host using the child's host PID
-	if g, err := newCgroup(c.ID, c.Limits); err != nil {
-		log.Printf("warning: cgroup apply failed: %v", err)
-	} else if err := g.addProcess(exeCmd.Process.Pid); err != nil {
-		log.Printf("warning: cgroup apply failed: %v", err)
 	}
 
 	sigChan := make(chan os.Signal, 32)
@@ -204,24 +213,9 @@ func RunShim(id string) error {
 	defer outLog.Close()
 
 	devNull, _ := os.Open(os.DevNull)
-	exeCmd := NewIsolatedCmd(id)
-	exeCmd.Stdin = devNull
-	exeCmd.Stdout = outLog
-	exeCmd.Stderr = outLog
-
-	if err := exeCmd.Start(); err != nil {
+	exeCmd, err := c.start(devNull, outLog, outLog)
+	if err != nil {
 		return err
-	}
-	c.Pid = exeCmd.Process.Pid
-	if err := c.save(); err != nil {
-		return err
-	}
-
-	// Apply cgroups from host inside the shim process using the child's host PID
-	if g, err := newCgroup(c.ID, c.Limits); err != nil {
-		log.Printf("warning: cgroup apply failed: %v", err)
-	} else if err := g.addProcess(exeCmd.Process.Pid); err != nil {
-		log.Printf("warning: cgroup apply failed: %v", err)
 	}
 	ready.Close()
 
