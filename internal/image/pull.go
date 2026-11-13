@@ -3,6 +3,7 @@ package image
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/ahmed0427/orca/internal/registry"
@@ -62,7 +63,9 @@ func (s *Store) Pull(ref registry.Reference) error {
 
 	for _, task := range mp.Tasks {
 		err := func() error {
-			dst, err := os.Create(s.blobPath(task.ID))
+			// a temp name, so a parallel pull of the same layer never sees half a blob;
+			// a failed download's temp file is deleted by the next prune
+			dst, err := os.CreateTemp(filepath.Join(s.root, "blobs"), "tmp-")
 			if err != nil {
 				return fmt.Errorf("failed to create layer file: %w", err)
 			}
@@ -71,7 +74,10 @@ func (s *Store) Pull(ref registry.Reference) error {
 				dst.Close()
 				return fmt.Errorf("failed to download layer %s: %w", task.ID, err)
 			}
-			return dst.Close()
+			if err := dst.Close(); err != nil {
+				return err
+			}
+			return os.Rename(dst.Name(), s.blobPath(task.ID))
 		}()
 		if err != nil {
 			return err
@@ -84,37 +90,12 @@ func (s *Store) Pull(ref registry.Reference) error {
 		diffID := conf.Rootfs.DiffIDs[i]
 		id := layerID(diffID)
 
-		if s.layerExists(id) {
-			_ = os.Remove(s.blobPath(l.Digest))
-			continue
+		if !s.layerExists(id) {
+			if err := s.unpackLayer(l.Digest, id); err != nil {
+				return err
+			}
 		}
-
-		blobFile, err := os.Open(s.blobPath(l.Digest))
-		if err != nil {
-			return fmt.Errorf("failed to open layer blob %s: %w", l.Digest, err)
-		}
-
-		tmpPath := s.layerPath(id) + ".tmp"
-		_ = os.RemoveAll(tmpPath)
-
-		if err := os.MkdirAll(tmpPath, 0755); err != nil {
-			blobFile.Close()
-			return fmt.Errorf("failed to create temp layer dir: %w", err)
-		}
-
-		if err := extractLayer(blobFile, tmpPath); err != nil {
-			blobFile.Close()
-			_ = os.RemoveAll(tmpPath)
-			return fmt.Errorf("failed extracting layer %s: %w", id, err)
-		}
-		blobFile.Close()
-
-		if err := os.Rename(tmpPath, s.layerPath(id)); err != nil {
-			_ = os.RemoveAll(tmpPath)
-			return fmt.Errorf("failed committing layer %s: %w", id, err)
-		}
-
-		_ = os.Remove(s.blobPath(l.Digest))
+		_ = os.Remove(s.blobPath(l.Digest)) // only needed until extracted
 	}
 
 	// tag last, so a failed pull never leaves a listed but broken image
@@ -122,5 +103,32 @@ func (s *Store) Pull(ref registry.Reference) error {
 		return fmt.Errorf("failed to write manifest: %w", err)
 	}
 	fmt.Println("Done")
+	return nil
+}
+
+// unpackLayer extracts a downloaded layer blob into layers/<id>. It works
+// in its own temp folder, so a parallel pull of the same layer can't mix
+// files into it; whichever pull renames first wins.
+func (s *Store) unpackLayer(blobDigest, id string) error {
+	blob, err := os.Open(s.blobPath(blobDigest))
+	if err != nil {
+		return fmt.Errorf("failed to open layer blob %s: %w", blobDigest, err)
+	}
+	defer blob.Close()
+
+	tmp, err := os.MkdirTemp(filepath.Join(s.root, "layers"), id+".tmp-")
+	if err != nil {
+		return fmt.Errorf("failed to create temp layer dir: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()    // nothing left to remove once renamed
+	if err := os.Chmod(tmp, 0755); err != nil { // MkdirTemp makes it 0700
+		return err
+	}
+	if err := extractLayer(blob, tmp); err != nil {
+		return fmt.Errorf("failed extracting layer %s: %w", id, err)
+	}
+	if err := os.Rename(tmp, s.layerPath(id)); err != nil && !s.layerExists(id) {
+		return fmt.Errorf("failed committing layer %s: %w", id, err)
+	}
 	return nil
 }
