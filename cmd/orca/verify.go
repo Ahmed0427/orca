@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
-	"strings"
+
+	"github.com/ahmed0427/orca/internal/image"
 )
 
 func verifyCommand(args []string) {
@@ -20,15 +22,14 @@ func verifyCommand(args []string) {
 	}
 	fullRef := parseRef(flags.Arg(0)).String()
 	err := openStore().Verify(fullRef)
+	if errors.Is(err, image.ErrCorrupted) {
+		fmt.Printf("Critical: %v\n", err)
+		fmt.Printf("Run '%s rm %s' to remove it, then re-download.\n",
+			os.Args[0], flags.Arg(0))
+		os.Exit(1)
+	}
 	if err != nil {
-		if strings.HasPrefix(err.Error(), "image corrupted:") {
-			fmt.Printf("Critical: %v\n", err)
-			fmt.Printf("Run '%s rm %s' to remove it, then re-download.\n",
-				os.Args[0], flags.Arg(0))
-			os.Exit(1)
-		} else {
-			log.Fatalf("Failed to complete verification: %v\n", err)
-		}
+		log.Fatalf("Failed to complete verification: %v", err)
 	}
 	fmt.Println("Image is fine")
 }

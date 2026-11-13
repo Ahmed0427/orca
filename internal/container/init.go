@@ -32,7 +32,7 @@ func Init(id string) error {
 
 	hostResolv := "/etc/resolv.conf"
 	if err := os.WriteFile(hostResolv, []byte("nameserver 1.1.1.1"), 0644); err != nil {
-		return fmt.Errorf("failed to write container resolv.conf: %v", err)
+		return fmt.Errorf("failed to write container resolv.conf: %w", err)
 	}
 
 	path, err := exec.LookPath(c.Cmd[0])

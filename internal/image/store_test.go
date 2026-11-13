@@ -3,6 +3,7 @@ package image
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -121,8 +122,8 @@ func TestVerifyDetectsTamperedManifest(t *testing.T) {
 	if err := os.WriteFile(s.blobPath(manifestDigest), tampered, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Verify(ref); err == nil {
-		t.Fatal("verify passed on tampered manifest")
+	if err := s.Verify(ref); !errors.Is(err, ErrCorrupted) {
+		t.Fatalf("Verify on tampered manifest = %v, want ErrCorrupted", err)
 	}
 }
 

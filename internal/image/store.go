@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,6 +15,9 @@ import (
 	"github.com/ahmed0427/orca/internal/registry"
 	"golang.org/x/sys/unix"
 )
+
+// ErrCorrupted means an image on disk is damaged and should be pulled again.
+var ErrCorrupted = errors.New("image corrupted")
 
 type Store struct {
 	root string
@@ -155,11 +159,11 @@ func (s *Store) readManifest(ref string) (*registry.Manifest, error) {
 	}
 	manifestBytes, err := os.ReadFile(s.blobPath(digest))
 	if err != nil {
-		return nil, fmt.Errorf("image corrupted: manifest blob missing: %w", err)
+		return nil, fmt.Errorf("%w: manifest blob missing: %w", ErrCorrupted, err)
 	}
 	manifest := &registry.Manifest{}
 	if err := json.Unmarshal(manifestBytes, manifest); err != nil {
-		return nil, fmt.Errorf("image corrupted: invalid manifest JSON: %w", err)
+		return nil, fmt.Errorf("%w: invalid manifest JSON: %w", ErrCorrupted, err)
 	}
 
 	return manifest, nil
@@ -184,7 +188,7 @@ func (s *Store) readConfig(digest string) (*registry.Config, error) {
 	}
 	config := &registry.Config{}
 	if err := json.Unmarshal(configBytes, config); err != nil {
-		return nil, fmt.Errorf("image corrupted: invalid config JSON: %w", err)
+		return nil, fmt.Errorf("%w: invalid config JSON: %w", ErrCorrupted, err)
 	}
 	return config, nil
 }
@@ -201,7 +205,7 @@ func (s *Store) verifyBlob(kind, digest string) error {
 	f, err := os.Open(s.blobPath(digest))
 	if err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("image corrupted: %s blob missing: %w", kind, err)
+			return fmt.Errorf("%w: %s blob missing: %w", ErrCorrupted, kind, err)
 		}
 		return fmt.Errorf("failed to open %s blob: %w", kind, err)
 	}
@@ -213,7 +217,7 @@ func (s *Store) verifyBlob(kind, digest string) error {
 	}
 
 	if hex.EncodeToString(hash.Sum(nil)) != strings.TrimPrefix(digest, "sha256:") {
-		return fmt.Errorf("image corrupted: %s hash mismatch", kind)
+		return fmt.Errorf("%w: %s hash mismatch", ErrCorrupted, kind)
 	}
 	return nil
 }
@@ -243,7 +247,7 @@ func (s *Store) Verify(ref string) error {
 	for _, diffID := range config.Rootfs.DiffIds {
 		id := LayerID(diffID)
 		if !PathExists(s.layerPath(id)) {
-			return fmt.Errorf("image corrupted: missing layer directory with ID: %s", id)
+			return fmt.Errorf("%w: missing layer directory with ID: %s", ErrCorrupted, id)
 		}
 	}
 	return nil

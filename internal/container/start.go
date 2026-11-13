@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -154,7 +155,8 @@ func (c *Container) runAttached() error {
 func (c *Container) wait(cmd *exec.Cmd) error {
 	code := 0
 	if err := cmd.Wait(); err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
 			code = exitErr.ExitCode()
 			// killed by a signal: report 128+signal, like a shell does
 			if ws, ok := exitErr.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
