@@ -1,0 +1,45 @@
+# Linux concepts orca is built on
+
+A container is not a kernel object. It's an ordinary process that the kernel has been told to show a smaller, separate view of the system. Each section below is one piece of that view.
+
+## Namespaces: what a process can see
+
+A namespace gives a process its own private copy of one kind of system resource. Orca creates a container's first process with five of them:
+
+| Namespace | The container gets its own… |
+|---|---|
+| mount (`CLONE_NEWNS`) | list of mounts, so mounting `/proc` inside doesn't touch the host's |
+| UTS (`CLONE_NEWUTS`) | hostname |
+| PID (`CLONE_NEWPID`) | process numbers: the first process is PID 1 inside, but has a normal PID on the host |
+| IPC (`CLONE_NEWIPC`) | shared memory and message queues |
+| network (via `ip netns`) | network interfaces, IPs, routes |
+
+Children inherit their parent's namespaces, so everything the container starts stays inside.
+
+**Where in orca:** `newIsolatedCmd` in `internal/container/start.go` sets the clone flags; `Init` in `init.go` runs inside them.
+
+## The re-exec trick: how orca gets inside
+
+Go can't run setup code between "create the process" and "run the user's command". So orca starts **itself** again (`/proc/self/exe _init_ <id>`) in the new namespaces. `main` sees `_init_` and calls `container.Init`, which sets the hostname, changes root, mounts `/proc`, and finally `exec`s the user's command. `exec` replaces the program but keeps the PID, so the whole chain is one process.
+
+**Where in orca:** `newIsolatedCmd` (start), `cmd/orca/main.go` (the `_init_` case), `Init` in `init.go`.
+
+## OverlayFS: a filesystem made of layers
+
+An image is a stack of read-only layer folders. OverlayFS shows them merged as one folder (`root/`). Writes go to a separate folder (`upper/`), so many containers share the same layers without changing them. Deleting a file from a lower layer is recorded in `upper/` as a "whiteout": a character device with number 0/0.
+
+**Where in orca:** `mountOverlay` in `start.go`; `Image.LayerDirs` gives the order (top layer first); `unpack.go` turns image whiteouts (`.wh.name` files) into overlay whiteouts.
+
+## cgroups v2: what a process can use
+
+A cgroup is a folder under `/sys/fs/cgroup`. The processes listed in its `cgroup.procs` share the limits written in its files (`memory.max`, `cpu.max`, `pids.max`). A child process starts in its parent's cgroup, so a container can't escape its limits. Two files make cleanup easy: writing `1` to `cgroup.kill` kills every process inside, and `cgroup.events` says `populated 0` once it's empty.
+
+**Where in orca:** `cgroup.go`. `Container.start` creates the cgroup first and asks the kernel to create the process inside it (`CLONE_INTO_CGROUP`); `Cgroup.Destroy` kills and waits using inotify.
+
+## veth, bridge and NAT: how a container reaches the network
+
+- A **veth pair** is a virtual cable with two ends. Orca puts one end in the container's network namespace (renamed `eth0`) and leaves the other on the host.
+- The **bridge** `orca0` is a virtual switch on the host. Every container's host-side veth is plugged into it, and its address (`10.200.0.1`) is the containers' gateway.
+- **NAT (masquerade)** rewrites outgoing packets from `10.200.0.x` to the host's address, so replies come back. **DNAT** forwards a host port to a container port (`-p 8080:80`).
+
+**Where in orca:** `network.go`: `Bridge.Ensure` (switch + iptables rules), `Bridge.Attach` (netns, veth, IP, port mapping), `Endpoint.Detach`.
