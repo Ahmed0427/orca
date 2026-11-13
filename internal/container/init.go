@@ -36,6 +36,14 @@ func Init(id string) error {
 		return fmt.Errorf("failed to write container resolv.conf: %w", err)
 	}
 
+	// Docker creates a WorkingDir the image doesn't have
+	if err := os.MkdirAll(c.WorkingDir, 0755); err != nil {
+		return fmt.Errorf("failed to create working directory: %w", err)
+	}
+	if err := os.Chdir(c.WorkingDir); err != nil {
+		return fmt.Errorf("failed to enter working directory: %w", err)
+	}
+
 	if len(c.Cmd) == 0 {
 		return errors.New("no command given and the image has no default command")
 	}

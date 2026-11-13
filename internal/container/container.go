@@ -17,16 +17,17 @@ const stateRoot = "/var/orca/containers"
 func stateDir(id string) string { return filepath.Join(stateRoot, id) }
 
 type Container struct {
-	ID        string
-	Image     string
-	Cmd       []string
-	Env       []string
-	Ports     string
-	IP        string
-	Limits    Limits
-	CreatedAt time.Time
-	Pid       int  // host PID of the container's first process
-	ExitCode  *int // nil while running
+	ID         string
+	Image      string
+	Cmd        []string
+	Env        []string
+	WorkingDir string
+	Ports      string
+	IP         string
+	Limits     Limits
+	CreatedAt  time.Time
+	Pid        int  // host PID of the container's first process
+	ExitCode   *int // nil while running
 }
 
 func (c *Container) Status() string {

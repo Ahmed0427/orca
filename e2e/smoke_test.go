@@ -197,3 +197,10 @@ func TestRunUsesEntrypoint(t *testing.T) {
 		t.Errorf("entrypoint didn't run:\n%s", out)
 	}
 }
+
+func TestRunStartsInWorkingDir(t *testing.T) {
+	removeNewContainers(t)
+	if out := orca(t, "run", realImage, "pwd"); strings.TrimSpace(out) != "/var/lib/haproxy" {
+		t.Errorf("pwd = %q, want /var/lib/haproxy", out)
+	}
+}

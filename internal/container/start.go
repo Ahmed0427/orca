@@ -1,6 +1,7 @@
 package container
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/hex"
@@ -78,13 +79,14 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 	env = append(env, "TERM="+os.Getenv("TERM"))
 
 	c := &Container{
-		ID:        id,
-		Image:     img.Ref,
-		Cmd:       argv(img.Config.Config.Entrypoint, img.Config.Config.Cmd, cmd),
-		Env:       env,
-		Ports:     opts.Ports,
-		Limits:    opts.Limits,
-		CreatedAt: time.Now(),
+		ID:         id,
+		Image:      img.Ref,
+		Cmd:        argv(img.Config.Config.Entrypoint, img.Config.Config.Cmd, cmd),
+		Env:        env,
+		WorkingDir: cmp.Or(img.Config.Config.WorkingDir, "/"),
+		Ports:      opts.Ports,
+		Limits:     opts.Limits,
+		CreatedAt:  time.Now(),
 	}
 	if err := c.mountOverlay(img); err != nil {
 		return nil, err
