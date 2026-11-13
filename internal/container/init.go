@@ -8,12 +8,10 @@ import (
 	"path/filepath"
 	"strconv"
 	"syscall"
-
-	"github.com/ahmed0427/orca/internal/image"
 )
 
 func Init(id string) error {
-	stateDir := image.ContainerPath(id)
+	stateDir := Path(id)
 
 	pidPath := filepath.Join(stateDir, "container.pid")
 	os.WriteFile(pidPath, []byte(strconv.Itoa(os.Getpid())), 0644)

@@ -17,14 +17,12 @@ import (
 // BasePath is a var (not const) so tests can point it at a temp dir.
 var BasePath = "/var/orca"
 
-func BlobPath(digest string) string  { return filepath.Join(BasePath, "blobs", digest) }
-func LayerPath(id string) string     { return filepath.Join(BasePath, "layers", id) }
-func ContainerPath(id string) string { return filepath.Join(BasePath, "containers", id) }
+func BlobPath(digest string) string { return filepath.Join(BasePath, "blobs", digest) }
+func LayerPath(id string) string    { return filepath.Join(BasePath, "layers", id) }
 
-func PathExists(path string) bool    { _, err := os.Stat(path); return err == nil }
-func BlobExists(digest string) bool  { return PathExists(BlobPath(digest)) }
-func LayerExists(id string) bool     { return PathExists(LayerPath(id)) }
-func ContainerExists(id string) bool { return PathExists(ContainerPath(id)) }
+func PathExists(path string) bool   { _, err := os.Stat(path); return err == nil }
+func BlobExists(digest string) bool { return PathExists(BlobPath(digest)) }
+func LayerExists(id string) bool    { return PathExists(LayerPath(id)) }
 
 func LayerID(diffID string) string { return strings.TrimPrefix(diffID, "sha256:")[:12] }
 
@@ -78,7 +76,6 @@ func EnsureDirs() error {
 		BasePath,
 		filepath.Join(BasePath, "blobs"),
 		filepath.Join(BasePath, "layers"),
-		filepath.Join(BasePath, "containers"),
 	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, 0755); err != nil {

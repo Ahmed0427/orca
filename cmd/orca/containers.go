@@ -31,7 +31,7 @@ func containersCommand(args []string) {
 		"CONTAINER ID", "IMAGE", "COMMAND", "STATUS", "CREATED")
 
 	for _, id := range containers {
-		path := image.ContainerPath(id)
+		path := container.Path(id)
 		info, err := os.Stat(path)
 		if err != nil {
 			log.Printf("skipping container %s: %v", id, err)

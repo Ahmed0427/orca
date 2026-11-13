@@ -12,12 +12,10 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/ahmed0427/orca/internal/image"
 )
 
 func RemoveContainer(id string) error {
-	containerPath := image.ContainerPath(id)
+	containerPath := Path(id)
 	rootDir := filepath.Join(containerPath, "root")
 	cgroupPath := filepath.Join(CgroupRoot, "orca", id)
 	parentCgroupProcs := filepath.Join(CgroupRoot, "orca", "cgroup.procs")

@@ -87,7 +87,7 @@ func RunImage(tag string, userCmd []string, opts RunOptions) error {
 		return err
 	}
 
-	containerPath := image.ContainerPath(id)
+	containerPath := Path(id)
 	rootDir := filepath.Join(containerPath, "root")
 
 	cmd := cfg.Config.Cmd
@@ -165,13 +165,13 @@ func StartAttached(id string, cc ContainerConfig) error {
 	}
 
 	CleanupContainerNet(id, cc.PortMap)
-	stateDir := image.ContainerPath(id)
+	stateDir := Path(id)
 	return os.WriteFile(filepath.Join(stateDir, "exit-code"),
 		[]byte(strconv.Itoa(exitCode)), 0644)
 }
 
 func StartDetached(id string, cc ContainerConfig) error {
-	stateDir := image.ContainerPath(id)
+	stateDir := Path(id)
 
 	shimLog, err := os.OpenFile(filepath.Join(stateDir, "shim.log"),
 		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
@@ -196,7 +196,7 @@ func StartDetached(id string, cc ContainerConfig) error {
 }
 
 func RunShim(id string) error {
-	stateDir := image.ContainerPath(id)
+	stateDir := Path(id)
 	configBytes, err := os.ReadFile(filepath.Join(stateDir, "config.json"))
 	if err != nil {
 		return fmt.Errorf("failed to read config: %w", err)
@@ -245,7 +245,7 @@ func RunShim(id string) error {
 
 func CreateContainerDir() (string, error) {
 	id := GenHexID()
-	path := image.ContainerPath(id)
+	path := Path(id)
 	if err := os.MkdirAll(path, 0755); err != nil {
 		return "", err
 	}
@@ -261,7 +261,7 @@ func MountOverlay(id, tag string, cfg *registry.Config) error {
 		}
 		lowers = append([]string{image.LayerPath(layerID)}, lowers...)
 	}
-	containerPath := image.ContainerPath(id)
+	containerPath := Path(id)
 	upper := filepath.Join(containerPath, "upper")
 	work := filepath.Join(containerPath, "work")
 	root := filepath.Join(containerPath, "root")
