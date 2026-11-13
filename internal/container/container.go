@@ -95,13 +95,6 @@ func Remove(id string) error {
 		log.Printf("warning: failed to remove cgroup dir: %v", err)
 	}
 
-	procTarget := filepath.Join(c.rootfs(), "proc")
-	if err := syscall.Unmount(procTarget, syscall.MNT_DETACH); err != nil {
-		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.EINVAL) {
-			log.Printf("warning: failed to unmount procfs: %v", err)
-		}
-	}
-
 	if err := syscall.Unmount(c.rootfs(), syscall.MNT_DETACH); err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.EINVAL) {
 			log.Printf("warning: failed to unmount overlay root: %v", err)
