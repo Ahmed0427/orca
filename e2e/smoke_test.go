@@ -6,6 +6,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -97,5 +98,47 @@ func TestRunExitCode(t *testing.T) {
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 3 {
 		t.Errorf("orca run exited with %v, want exit status 3", err)
+	}
+}
+
+// runDetached starts `orca run -d` and returns the container ID it prints.
+func runDetached(t *testing.T, args ...string) string {
+	t.Helper()
+	out := strings.Fields(orca(t, append([]string{"run", "-d", testImage}, args...)...))
+	return out[len(out)-1]
+}
+
+func TestPidIsHostPid(t *testing.T) {
+	removeNewContainers(t)
+	id := runDetached(t, "sleep", "1000")
+
+	var state struct{ Pid int }
+	b, err := os.ReadFile("/var/orca/containers/" + id + "/state.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &state); err != nil {
+		t.Fatal(err)
+	}
+	if state.Pid <= 1 {
+		t.Fatalf("saved Pid = %d, want the container's PID on the host", state.Pid)
+	}
+	cgroup, err := os.ReadFile(fmt.Sprintf("/proc/%d/cgroup", state.Pid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(cgroup), "/orca/"+id) {
+		t.Errorf("PID %d is not in the container's cgroup: %s", state.Pid, cgroup)
+	}
+}
+
+func TestRmIsFast(t *testing.T) {
+	removeNewContainers(t)
+	id := runDetached(t, "sleep", "1000")
+
+	start := time.Now()
+	orca(t, "rm", id)
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("rm took %v, want under 1s", d)
 	}
 }
