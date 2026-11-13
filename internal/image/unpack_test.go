@@ -1,0 +1,98 @@
+package image
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// layer builds a gzipped tar from headers; regular files get "data".
+func layer(t *testing.T, headers ...tar.Header) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for _, h := range headers {
+		if h.Typeflag == tar.TypeReg {
+			h.Size = 4
+		}
+		if err := tw.WriteHeader(&h); err != nil {
+			t.Fatal(err)
+		}
+		if h.Typeflag == tar.TypeReg {
+			if _, err := tw.Write([]byte("data")); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return &buf
+}
+
+func TestExtractLayerWritesFiles(t *testing.T) {
+	dir := t.TempDir()
+	l := layer(t,
+		tar.Header{Name: "etc/", Typeflag: tar.TypeDir, Mode: 0755},
+		tar.Header{Name: "etc/hostname", Typeflag: tar.TypeReg, Mode: 0644},
+		tar.Header{Name: "usr/bin/tool", Typeflag: tar.TypeReg, Mode: 0755}, // parents not in the tar
+	)
+	if err := extractLayer(l, dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"etc/hostname", "usr/bin/tool"} {
+		if b, err := os.ReadFile(filepath.Join(dir, name)); err != nil || string(b) != "data" {
+			t.Errorf("%s = %q, %v; want \"data\"", name, b, err)
+		}
+	}
+}
+
+func TestExtractLayerStaysInside(t *testing.T) {
+	tests := []struct {
+		name    string
+		headers func(outside string) []tar.Header
+	}{
+		{"dot-dot path", func(outside string) []tar.Header {
+			return []tar.Header{{Name: "../../../../../.." + outside + "/evil", Typeflag: tar.TypeReg}}
+		}},
+		{"absolute path", func(outside string) []tar.Header {
+			return []tar.Header{{Name: outside + "/evil", Typeflag: tar.TypeReg}}
+		}},
+		{"file through a symlink", func(outside string) []tar.Header {
+			return []tar.Header{
+				{Name: "link", Typeflag: tar.TypeSymlink, Linkname: outside},
+				{Name: "link/evil", Typeflag: tar.TypeReg},
+			}
+		}},
+		{"file over a symlink", func(outside string) []tar.Header {
+			return []tar.Header{
+				{Name: "link", Typeflag: tar.TypeSymlink, Linkname: outside + "/evil"},
+				{Name: "link", Typeflag: tar.TypeReg},
+			}
+		}},
+		{"hard link to outside", func(outside string) []tar.Header {
+			return []tar.Header{{Name: "evil", Typeflag: tar.TypeLink, Linkname: "../../../../../.." + outside + "/target"}}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			outside := t.TempDir()
+			if err := os.WriteFile(filepath.Join(outside, "target"), nil, 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := extractLayer(layer(t, tt.headers(outside)...), t.TempDir()); err == nil {
+				t.Error("extract succeeded, want an error")
+			}
+			if _, err := os.Lstat(filepath.Join(outside, "evil")); err == nil {
+				t.Fatal("layer wrote outside its directory")
+			}
+		})
+	}
+}

@@ -3,6 +3,7 @@ package image
 import (
 	"archive/tar"
 	"compress/gzip"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -24,17 +25,19 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 
 	for {
 		header, err := tarReader.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
 			return fmt.Errorf("failed to read tar header: %w", err)
 		}
 
-		cleanPath := filepath.Clean(header.Name)
-		baseName := filepath.Base(cleanPath)
-		dirName := filepath.Dir(cleanPath)
-		targetDirPath := filepath.Join(targetDir, dirName)
+		target, err := safeJoin(targetDir, header.Name)
+		if err != nil {
+			return err
+		}
+		baseName := filepath.Base(target)
+		targetDirPath := filepath.Dir(target)
 
 		if baseName == ".wh..wh..opq" {
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
@@ -57,8 +60,6 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 			}
 			continue
 		}
-
-		target := filepath.Join(targetDir, cleanPath)
 
 		switch header.Typeflag {
 		case tar.TypeDir:
@@ -92,7 +93,10 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 			}
 
 		case tar.TypeLink:
-			old := filepath.Join(targetDir, header.Linkname)
+			old, err := safeJoin(targetDir, header.Linkname)
+			if err != nil {
+				return err
+			}
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory: %w", err)
 			}
@@ -103,4 +107,25 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 		}
 	}
 	return nil
+}
+
+// safeJoin returns root/name, or an error if writing there could touch
+// a file outside root: name is absolute or has "..", or it goes through
+// or lands on a symlink, which could point anywhere on the host.
+func safeJoin(root, name string) (string, error) {
+	if !filepath.IsLocal(name) {
+		return "", fmt.Errorf("layer path %q is outside the layer", name)
+	}
+	path := root
+	for part := range strings.SplitSeq(filepath.Clean(name), "/") {
+		path = filepath.Join(path, part)
+		info, err := os.Lstat(path)
+		if err != nil {
+			break // missing parts are created later as real folders
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("layer path %q goes through symlink %s", name, path)
+		}
+	}
+	return filepath.Join(root, name), nil
 }
