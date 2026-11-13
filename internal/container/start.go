@@ -53,6 +53,9 @@ func newIsolatedCmd(id string) *exec.Cmd {
 	return cmd
 }
 
+// defaultPath is Docker's PATH for images that don't set one.
+const defaultPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
 // Create prepares a container from img: its folder, filesystem, saved
 // state and network. cmd overrides the image's default command.
 func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
@@ -68,7 +71,11 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 		}
 	}()
 
-	env := append(slices.Clone(img.Config.Config.Env), "TERM="+os.Getenv("TERM"))
+	env := slices.Clone(img.Config.Config.Env)
+	if !slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "PATH=") }) {
+		env = append(env, "PATH="+defaultPath)
+	}
+	env = append(env, "TERM="+os.Getenv("TERM"))
 
 	c := &Container{
 		ID:        id,

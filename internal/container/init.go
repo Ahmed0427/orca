@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
+	"strings"
 	"syscall"
 )
 
@@ -39,17 +39,16 @@ func Init(id string) error {
 	if len(c.Cmd) == 0 {
 		return errors.New("no command given and the image has no default command")
 	}
-	path, err := exec.LookPath(c.Cmd[0])
-	if err != nil {
-		for _, dir := range []string{"/bin", "/usr/bin", "/sbin"} {
-			absPath := filepath.Join(dir, c.Cmd[0])
-			if _, statErr := os.Stat(absPath); statErr == nil {
-				path = absPath
-				break
+	for _, kv := range c.Env {
+		if p, ok := strings.CutPrefix(kv, "PATH="); ok {
+			// LookPath searches orca's own PATH, which is still the host's
+			if err := os.Setenv("PATH", p); err != nil {
+				return err
 			}
 		}
 	}
-	if path == "" {
+	path, err := exec.LookPath(c.Cmd[0])
+	if err != nil {
 		return fmt.Errorf("command %q not found in the container", c.Cmd[0])
 	}
 	return syscall.Exec(path, c.Cmd, append(c.Env, "HOSTNAME="+c.ID))
