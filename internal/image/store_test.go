@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"sync"
 	"testing"
 )
 
@@ -122,5 +123,30 @@ func TestVerifyDetectsTamperedManifest(t *testing.T) {
 	}
 	if err := s.Verify(ref); err == nil {
 		t.Fatal("verify passed on tampered manifest")
+	}
+}
+
+func TestConcurrentSaveKeepsAllTags(t *testing.T) {
+	s := setupStore(t)
+	const n = 50
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ref := fmt.Sprintf("docker.io/library/img%d:latest", i)
+			if err := s.SaveManifest(ref, []byte(fmt.Sprintf(`{"n":%d}`, i))); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+
+	images, err := s.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(images) != n {
+		t.Errorf("got %d tags, want %d (concurrent saves overwrote each other)", len(images), n)
 	}
 }

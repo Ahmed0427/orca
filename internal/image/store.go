@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/ahmed0427/orca/internal/registry"
+	"golang.org/x/sys/unix"
 )
 
 type Store struct {
@@ -58,6 +59,20 @@ func (s *Store) writeTags(tags map[string]string) error {
 		return err
 	}
 	return os.Rename(tmp, s.tagsFile())
+}
+
+// lockTags takes an exclusive lock that's released when unlock is called.
+// The lock is on a separate file because writeTags replaces tags.json.
+func (s *Store) lockTags() (unlock func(), err error) {
+	f, err := os.OpenFile(filepath.Join(s.root, "tags.lock"), os.O_CREATE|os.O_RDWR, 0644)
+	if err != nil {
+		return nil, err
+	}
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return func() { f.Close() }, nil
 }
 
 func (s *Store) resolveTag(ref string) (string, error) {
@@ -154,6 +169,11 @@ func (s *Store) SaveManifest(ref string, raw []byte) error {
 	if err := os.WriteFile(s.blobPath(digest), raw, 0644); err != nil {
 		return fmt.Errorf("failed to write manifest blob: %w", err)
 	}
+	unlock, err := s.lockTags()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	tags, err := s.readTags()
 	if err != nil {
 		return err
@@ -264,6 +284,11 @@ func (s *Store) Verify(ref string) error {
 }
 
 func (s *Store) Remove(ref string) error {
+	unlock, err := s.lockTags()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	tags, err := s.readTags()
 	if err != nil {
 		return err
