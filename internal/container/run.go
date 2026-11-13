@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -24,16 +23,6 @@ type RunOptions struct {
 	Detach  bool
 	PortMap string
 	Limits  CgroupSpecs
-}
-
-type ContainerConfig struct {
-	Name     string
-	Hostname string
-	PortMap  string
-	Cmd      []string
-	Env      []string
-	RootDir  string
-	Limits   CgroupSpecs
 }
 
 var (
@@ -61,7 +50,6 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 }
 
 func RunImage(img *image.Image, userCmd []string, opts RunOptions) error {
-
 	id, err := CreateContainerDir()
 	if err != nil {
 		return err
@@ -78,50 +66,36 @@ func RunImage(img *image.Image, userCmd []string, opts RunOptions) error {
 		return err
 	}
 
-	containerPath := Path(id)
-	rootDir := filepath.Join(containerPath, "root")
-
 	cmd := img.Config.Config.Cmd
 	if len(userCmd) > 0 {
 		cmd = userCmd
 	}
 	env := append(img.Config.Config.Env, "TERM="+os.Getenv("TERM"))
 
-	name := id
-	hostname := id
-
-	cc := ContainerConfig{
-		Name:     name,
-		Hostname: hostname,
-		Cmd:      cmd,
-		Env:      env,
-		RootDir:  rootDir,
-		PortMap:  opts.PortMap,
-		Limits:   opts.Limits,
+	c := &Container{
+		ID:        id,
+		Image:     img.Ref,
+		Cmd:       cmd,
+		Env:       env,
+		Ports:     opts.PortMap,
+		Limits:    opts.Limits,
+		CreatedAt: time.Now(),
 	}
-
-	configPath := filepath.Join(containerPath, "config.json")
-	b, _ := json.Marshal(cc)
-	if err := os.WriteFile(configPath, b, 0600); err != nil {
-		return err
-	}
-
-	imageNamePath := filepath.Join(containerPath, "image")
-	if err := os.WriteFile(imageNamePath, []byte(img.Ref), 0600); err != nil {
+	if err := c.save(); err != nil {
 		return err
 	}
 
 	success = true
-	CreateContainerNet(cc)
+	CreateContainerNet(c)
 
 	if opts.Detach {
-		return StartDetached(id, cc)
+		return StartDetached(c)
 	}
-	return StartAttached(id, cc)
+	return StartAttached(c)
 }
 
-func StartAttached(id string, cc ContainerConfig) error {
-	exeCmd := NewIsolatedCmd(id)
+func StartAttached(c *Container) error {
+	exeCmd := NewIsolatedCmd(c.ID)
 
 	exeCmd.Stdout = os.Stdout
 	exeCmd.Stderr = os.Stderr
@@ -132,7 +106,7 @@ func StartAttached(id string, cc ContainerConfig) error {
 	}
 
 	// Apply cgroups from host using the child's host PID
-	if err := SetupCgroups(cc.Name, cc.Limits, exeCmd.Process.Pid); err != nil {
+	if err := SetupCgroups(c.ID, c.Limits, exeCmd.Process.Pid); err != nil {
 		log.Printf("warning: cgroup apply failed: %v", err)
 	}
 
@@ -155,14 +129,13 @@ func StartAttached(id string, cc ContainerConfig) error {
 		}
 	}
 
-	CleanupContainerNet(id, cc.PortMap)
-	stateDir := Path(id)
-	return os.WriteFile(filepath.Join(stateDir, "exit-code"),
+	CleanupContainerNet(c.ID, c.Ports)
+	return os.WriteFile(filepath.Join(c.dir(), "exit-code"),
 		[]byte(strconv.Itoa(exitCode)), 0644)
 }
 
-func StartDetached(id string, cc ContainerConfig) error {
-	stateDir := Path(id)
+func StartDetached(c *Container) error {
+	stateDir := c.dir()
 
 	shimLog, err := os.OpenFile(filepath.Join(stateDir, "shim.log"),
 		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
@@ -170,7 +143,7 @@ func StartDetached(id string, cc ContainerConfig) error {
 		return err
 	}
 
-	shimCmd := exec.Command("/proc/self/exe", SentinelShim, id)
+	shimCmd := exec.Command("/proc/self/exe", SentinelShim, c.ID)
 	shimCmd.SysProcAttr = &syscall.SysProcAttr{
 		Setsid: true,
 	}
@@ -182,20 +155,16 @@ func StartDetached(id string, cc ContainerConfig) error {
 	}
 	shimCmd.Process.Release()
 
-	fmt.Println(id)
+	fmt.Println(c.ID)
 	return nil
 }
 
 func RunShim(id string) error {
-	stateDir := Path(id)
-	configBytes, err := os.ReadFile(filepath.Join(stateDir, "config.json"))
+	c, err := Load(id)
 	if err != nil {
-		return fmt.Errorf("failed to read config: %w", err)
-	}
-	var cc ContainerConfig
-	if err := json.Unmarshal(configBytes, &cc); err != nil {
 		return err
 	}
+	stateDir := c.dir()
 
 	outLog, err := os.OpenFile(filepath.Join(stateDir, "output.log"),
 		os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
@@ -215,7 +184,7 @@ func RunShim(id string) error {
 	}
 
 	// Apply cgroups from host inside the shim process using the child's host PID
-	if err := SetupCgroups(cc.Name, cc.Limits, exeCmd.Process.Pid); err != nil {
+	if err := SetupCgroups(c.ID, c.Limits, exeCmd.Process.Pid); err != nil {
 		log.Printf("warning: cgroup apply failed: %v", err)
 	}
 
@@ -229,7 +198,7 @@ func RunShim(id string) error {
 		}
 	}
 
-	CleanupContainerNet(id, cc.PortMap)
+	CleanupContainerNet(c.ID, c.Ports)
 	return os.WriteFile(filepath.Join(stateDir, "exit-code"),
 		[]byte(strconv.Itoa(exitCode)), 0644)
 }

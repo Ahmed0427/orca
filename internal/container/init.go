@@ -1,7 +1,6 @@
 package container
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,20 +15,16 @@ func Init(id string) error {
 	pidPath := filepath.Join(stateDir, "container.pid")
 	os.WriteFile(pidPath, []byte(strconv.Itoa(os.Getpid())), 0644)
 
-	configBytes, err := os.ReadFile(filepath.Join(stateDir, "config.json"))
+	c, err := Load(id)
 	if err != nil {
-		return fmt.Errorf("failed to read config: %w", err)
-	}
-	var cc ContainerConfig
-	if err := json.Unmarshal(configBytes, &cc); err != nil {
-		return fmt.Errorf("failed to unmarshal config bytes: %w", err)
+		return err
 	}
 
-	if err := syscall.Sethostname([]byte(cc.Hostname)); err != nil {
+	if err := syscall.Sethostname([]byte(c.ID)); err != nil {
 		return fmt.Errorf("failed to set hostname: %w", err)
 	}
 
-	if err := ChangeRoot(cc.RootDir); err != nil {
+	if err := ChangeRoot(c.rootfs()); err != nil {
 		return fmt.Errorf("failed to change root: %w", err)
 	}
 
@@ -46,10 +41,10 @@ func Init(id string) error {
 		return fmt.Errorf("failed to write container resolv.conf: %v", err)
 	}
 
-	path, err := exec.LookPath(cc.Cmd[0])
+	path, err := exec.LookPath(c.Cmd[0])
 	if err != nil {
 		for _, dir := range []string{"/bin", "/usr/bin", "/sbin"} {
-			absPath := filepath.Join(dir, cc.Cmd[0])
+			absPath := filepath.Join(dir, c.Cmd[0])
 			if _, statErr := os.Stat(absPath); statErr == nil {
 				path = absPath
 				err = nil
@@ -57,7 +52,7 @@ func Init(id string) error {
 			}
 		}
 	}
-	return syscall.Exec(path, cc.Cmd, append(cc.Env, "HOSTNAME="+cc.Hostname))
+	return syscall.Exec(path, c.Cmd, append(c.Env, "HOSTNAME="+c.ID))
 }
 
 func ChangeRoot(newRoot string) error {

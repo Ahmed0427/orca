@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -31,23 +30,19 @@ func containersCommand(args []string) {
 		"CONTAINER ID", "IMAGE", "COMMAND", "STATUS", "CREATED")
 
 	for _, id := range containers {
-		path := container.Path(id)
-		info, err := os.Stat(path)
+		c, err := container.Load(id)
 		if err != nil {
-			log.Printf("skipping container %s: %v", id, err)
+			log.Printf("skipping: %v", err)
 			continue
 		}
 
-		imageNameBytes, err := os.ReadFile(filepath.Join(path, "image"))
-		if err != nil {
-			log.Printf("skipping container %s: failed to read image name: %v", id, err)
-			continue
+		command := strings.Join(c.Cmd, " ")
+		if len(command) > 12 {
+			command = command[:12] + "…"
 		}
-		imageName := strings.TrimSpace(string(imageNameBytes))
-
-		commandStr := readContainerCommand(path)
 
 		status := "Up"
+		path := container.Path(id)
 		if image.PathExists(filepath.Join(path, "exit-code")) {
 			exitCodeBytes, err := os.ReadFile(filepath.Join(path, "exit-code"))
 			if err == nil {
@@ -57,35 +52,9 @@ func containersCommand(args []string) {
 			}
 		}
 
-		createdAgo := time.Since(info.ModTime()).Truncate(time.Second).String() + " ago"
-
-		shortID := id
-		if len(shortID) > 12 {
-			shortID = shortID[:12]
-		}
+		createdAgo := time.Since(c.CreatedAt).Truncate(time.Second).String() + " ago"
 
 		fmt.Printf("%-15s %-35s %-15s %-12s %s\n",
-			shortID, imageName, commandStr, status, createdAgo)
+			c.ID, c.Image, command, status, createdAgo)
 	}
-}
-
-func readContainerCommand(containerPath string) string {
-	configBytes, err := os.ReadFile(filepath.Join(containerPath, "config.json"))
-	if err != nil {
-		log.Printf("warning: could not read config.json for container %s: %v", containerPath, err)
-		return "?"
-	}
-	var cc container.ContainerConfig
-	if err := json.Unmarshal(configBytes, &cc); err != nil {
-		log.Printf("warning: malformed config.json for container %s: %v", containerPath, err)
-		return "?"
-	}
-	if len(cc.Cmd) == 0 {
-		return "(no command)"
-	}
-	cmd := strings.Join(cc.Cmd, " ")
-	if len(cmd) > 12 {
-		cmd = cmd[:12] + "…"
-	}
-	return cmd
 }

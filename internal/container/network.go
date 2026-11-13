@@ -32,8 +32,8 @@ func RunCmdSilent(name string, args ...string) error {
 	return cmd.Run()
 }
 
-func CreateContainerNet(cc ContainerConfig) {
-	id := cc.Name
+func CreateContainerNet(c *Container) {
+	id := c.ID
 
 	EnsureBridge()
 
@@ -58,7 +58,7 @@ func CreateContainerNet(cc ContainerConfig) {
 	ip := AllocateIP()
 
 	// strip CIDR mask before generating port maps
-	SetupPortMapping(strings.Split(ip, "/")[0], cc.PortMap)
+	SetupPortMapping(strings.Split(ip, "/")[0], c.Ports)
 
 	RunCmd("ip", "netns", "exec", name,
 		"ip", "addr", "add", ip, "dev", "eth0")

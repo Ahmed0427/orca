@@ -1,7 +1,6 @@
 package container
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -66,11 +65,11 @@ func RemoveContainer(id string) error {
 		log.Printf("warning: failed to remove cgroup dir: %v", cgroupRemoveErr)
 	}
 
-	var cc ContainerConfig
-	if configBytes, err := os.ReadFile(filepath.Join(containerPath, "config.json")); err == nil {
-		_ = json.Unmarshal(configBytes, &cc)
+	var ports string
+	if c, err := Load(id); err == nil {
+		ports = c.Ports
 	}
-	CleanupContainerNet(id, cc.PortMap)
+	CleanupContainerNet(id, ports)
 
 	if err := os.RemoveAll(containerPath); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove container directory: %w", err)
