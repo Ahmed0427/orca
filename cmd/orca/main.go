@@ -7,6 +7,7 @@ import (
 
 	"github.com/ahmed0427/orca/internal/container"
 	"github.com/ahmed0427/orca/internal/image"
+	"github.com/ahmed0427/orca/internal/registry"
 )
 
 func main() {
@@ -75,4 +76,12 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  containers List containers\n")
 	fmt.Fprintf(os.Stderr, "  prune      Remove unused image layers and blobs\n")
 	fmt.Fprintf(os.Stderr, "\nRun 'orca <command> --help' for more information on a command.\n")
+}
+
+func parseRef(s string) registry.Reference {
+	ref, err := registry.ParseReference(s)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return ref
 }

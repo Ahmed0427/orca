@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"github.com/ahmed0427/orca/internal/container"
-	"github.com/ahmed0427/orca/internal/registry"
 )
 
 func runCommand(args []string) {
@@ -32,8 +31,7 @@ func runCommand(args []string) {
 		os.Exit(1)
 	}
 
-	host, namespace, repo, tag := registry.ParseImageTarget(flags.Arg(0))
-	fullRef := registry.FullRef(host, namespace, repo, tag)
+	fullRef := parseRef(flags.Arg(0)).String()
 
 	opts := container.RunOptions{
 		Detach:  *detach,

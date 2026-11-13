@@ -8,20 +8,22 @@ import (
 	"github.com/ahmed0427/orca/internal/registry"
 )
 
-func PullImage(target string) error {
-	host, namespace, repo, tag := registry.ParseImageTarget(target)
-
-	client, err := registry.NewClient(host, namespace, repo)
+func PullImage(ref registry.Reference) error {
+	client, err := registry.NewClient(ref)
 	if err != nil {
 		return fmt.Errorf("failed to create client: %w", err)
 	}
 
-	manifestResult, err := client.GetManifest(tag)
+	tagOrDigest := ref.Tag
+	if ref.Digest != "" {
+		tagOrDigest = ref.Digest
+	}
+	manifestResult, err := client.GetManifest(tagOrDigest)
 	if err != nil {
 		return fmt.Errorf("failed to get manifest: %w", err)
 	}
 
-	fullRef := registry.FullRef(host, namespace, repo, tag)
+	fullRef := ref.String()
 	if err := SaveManifest(fullRef, manifestResult.RawBytes); err != nil {
 		return fmt.Errorf("failed to write manifest: %w", err)
 	}

@@ -19,8 +19,7 @@ func pullCommand(args []string) {
 		flags.Usage()
 		os.Exit(1)
 	}
-	imageName := flags.Arg(0)
-	if err := image.PullImage(imageName); err != nil {
+	if err := image.PullImage(parseRef(flags.Arg(0))); err != nil {
 		log.Fatalf("pull failed: %v", err)
 	}
 }

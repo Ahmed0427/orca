@@ -77,36 +77,3 @@ func (r Reference) String() string {
 	}
 	return s
 }
-
-func ParseImageTarget(targetImage string) (registry, namespace, repo, tag string) {
-	tag = DefaultTag
-	colonIndex := strings.LastIndex(targetImage, ":")
-	if colonIndex != -1 && !strings.Contains(targetImage[colonIndex:], "/") {
-		tag = targetImage[colonIndex+1:]
-		targetImage = targetImage[:colonIndex]
-	}
-
-	parts := strings.Split(targetImage, "/")
-
-	if len(parts) > 1 && (strings.Contains(parts[0], ".") ||
-		strings.Contains(parts[0], ":") || parts[0] == "localhost") {
-		registry = parts[0]
-		parts = parts[1:]
-	} else {
-		registry = DefaultRegistry
-	}
-
-	if len(parts) == 1 {
-		namespace = DefaultNamespace
-		repo = parts[0]
-	} else {
-		namespace = strings.Join(parts[0:len(parts)-1], "/")
-		repo = parts[len(parts)-1]
-	}
-
-	return registry, namespace, repo, tag
-}
-
-func FullRef(registry, namespace, repo, tag string) string {
-	return fmt.Sprintf("%s/%s/%s:%s", registry, namespace, repo, tag)
-}

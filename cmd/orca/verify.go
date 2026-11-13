@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/ahmed0427/orca/internal/image"
-	"github.com/ahmed0427/orca/internal/registry"
 )
 
 func verifyCommand(args []string) {
@@ -21,8 +20,7 @@ func verifyCommand(args []string) {
 		flags.Usage()
 		os.Exit(1)
 	}
-	host, namespace, repo, tag := registry.ParseImageTarget(flags.Arg(0))
-	fullRef := registry.FullRef(host, namespace, repo, tag)
+	fullRef := parseRef(flags.Arg(0)).String()
 	err := image.VerifyImage(fullRef)
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "image corrupted:") {

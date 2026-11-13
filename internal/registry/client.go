@@ -71,16 +71,14 @@ type Client struct {
 	httpClient  *http.Client
 	registryURL string
 	token       string
-	namespace   string
-	repo        string
+	repository  string
 }
 
-func NewClient(registry, namespace, repo string) (*Client, error) {
+func NewClient(ref Reference) (*Client, error) {
 	c := &Client{
 		httpClient:  &http.Client{},
-		registryURL: ResolveRegistryURL(registry),
-		namespace:   namespace,
-		repo:        repo,
+		registryURL: ResolveRegistryURL(ref.Registry),
+		repository:  ref.Repository,
 	}
 
 	if err := c.Authenticate(); err != nil {
@@ -114,7 +112,7 @@ func ParseAuthChallenge(header string) (realm, service string) {
 }
 
 func (c *Client) NewRequest(method, endpoint string) (*http.Request, error) {
-	req, err := http.NewRequest(method, c.registryURL+c.namespace+"/"+c.repo+endpoint, nil)
+	req, err := http.NewRequest(method, c.registryURL+c.repository+endpoint, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +148,7 @@ func (c *Client) Authenticate() error {
 		return errors.New("could not find 'realm' in Www-Authenticate header")
 	}
 
-	scope := fmt.Sprintf("repository:%s/%s:pull", c.namespace, c.repo)
+	scope := fmt.Sprintf("repository:%s:pull", c.repository)
 
 	tokenURL := fmt.Sprintf("%s?service=%s&scope=%s", realm, service, scope)
 
