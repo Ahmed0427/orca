@@ -11,10 +11,6 @@ import (
 )
 
 func main() {
-	if err := image.EnsureDirs(); err != nil {
-		log.Fatalf("initialization failed: %v", err)
-	}
-
 	if len(os.Args) < 2 {
 		printUsage()
 		os.Exit(1)
@@ -84,4 +80,12 @@ func parseRef(s string) registry.Reference {
 		log.Fatal(err)
 	}
 	return ref
+}
+
+func openStore() *image.Store {
+	s, err := image.OpenStore("/var/orca")
+	if err != nil {
+		log.Fatalf("initialization failed: %v", err)
+	}
+	return s
 }

@@ -44,7 +44,7 @@ func runCommand(args []string) {
 	}
 
 	userCmd := flags.Args()[1:]
-	if err := container.RunImage(fullRef, userCmd, opts); err != nil {
+	if err := container.RunImage(openStore(), fullRef, userCmd, opts); err != nil {
 		log.Fatalf("run failed: %v", err)
 	}
 }

@@ -61,12 +61,12 @@ func NewIsolatedCmd(id string) *exec.Cmd {
 	return cmd
 }
 
-func RunImage(tag string, userCmd []string, opts RunOptions) error {
-	manifest, err := image.ReadManifest(tag)
+func RunImage(store *image.Store, tag string, userCmd []string, opts RunOptions) error {
+	manifest, err := store.ReadManifest(tag)
 	if err != nil {
 		return err
 	}
-	cfg, err := image.ReadConfig(manifest.Config.Digest)
+	cfg, err := store.ReadConfig(manifest.Config.Digest)
 	if err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func RunImage(tag string, userCmd []string, opts RunOptions) error {
 		}
 	}()
 
-	if err := MountOverlay(id, tag, cfg); err != nil {
+	if err := MountOverlay(store, id, cfg); err != nil {
 		return err
 	}
 
@@ -252,14 +252,14 @@ func CreateContainerDir() (string, error) {
 	return id, nil
 }
 
-func MountOverlay(id, tag string, cfg *registry.Config) error {
+func MountOverlay(store *image.Store, id string, cfg *registry.Config) error {
 	var lowers []string
 	for _, diffID := range cfg.Rootfs.DiffIds {
-		layerID := image.LayerID(diffID)
-		if !image.LayerExists(layerID) {
-			return fmt.Errorf("layer %s missing", layerID)
+		dir := store.LayerPath(image.LayerID(diffID))
+		if !image.PathExists(dir) {
+			return fmt.Errorf("layer %s missing", dir)
 		}
-		lowers = append([]string{image.LayerPath(layerID)}, lowers...)
+		lowers = append([]string{dir}, lowers...)
 	}
 	containerPath := Path(id)
 	upper := filepath.Join(containerPath, "upper")

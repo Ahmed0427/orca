@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-
-	"github.com/ahmed0427/orca/internal/image"
 )
 
 func pullCommand(args []string) {
@@ -19,7 +17,7 @@ func pullCommand(args []string) {
 		flags.Usage()
 		os.Exit(1)
 	}
-	if err := image.PullImage(parseRef(flags.Arg(0))); err != nil {
+	if err := openStore().Pull(parseRef(flags.Arg(0))); err != nil {
 		log.Fatalf("pull failed: %v", err)
 	}
 }

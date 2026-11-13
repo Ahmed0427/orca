@@ -8,7 +8,6 @@ import (
 	"os"
 
 	"github.com/ahmed0427/orca/internal/container"
-	"github.com/ahmed0427/orca/internal/image"
 )
 
 func rmCommand(args []string) {
@@ -39,7 +38,7 @@ func rmCommand(args []string) {
 
 	if !isValidHex(flags.Arg(0)) {
 		fullRef := parseRef(flags.Arg(0)).String()
-		if err := image.RemoveImage(fullRef); err != nil {
+		if err := openStore().Remove(fullRef); err != nil {
 			log.Fatalf("remove image failed: %v", err)
 		}
 		fmt.Printf("image %s is removed\n", flags.Arg(0))

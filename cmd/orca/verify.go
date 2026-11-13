@@ -6,8 +6,6 @@ import (
 	"log"
 	"os"
 	"strings"
-
-	"github.com/ahmed0427/orca/internal/image"
 )
 
 func verifyCommand(args []string) {
@@ -21,7 +19,7 @@ func verifyCommand(args []string) {
 		os.Exit(1)
 	}
 	fullRef := parseRef(flags.Arg(0)).String()
-	err := image.VerifyImage(fullRef)
+	err := openStore().Verify(fullRef)
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "image corrupted:") {
 			fmt.Printf("Critical: %v\n", err)

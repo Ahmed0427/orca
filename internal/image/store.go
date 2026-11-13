@@ -14,25 +14,26 @@ import (
 	"github.com/ahmed0427/orca/internal/registry"
 )
 
-// BasePath is a var (not const) so tests can point it at a temp dir.
-var BasePath = "/var/orca"
+type Store struct {
+	root string
+}
 
-func BlobPath(digest string) string { return filepath.Join(BasePath, "blobs", digest) }
-func LayerPath(id string) string    { return filepath.Join(BasePath, "layers", id) }
+func (s *Store) blobPath(digest string) string { return filepath.Join(s.root, "blobs", digest) }
+func (s *Store) LayerPath(id string) string    { return filepath.Join(s.root, "layers", id) }
 
-func PathExists(path string) bool   { _, err := os.Stat(path); return err == nil }
-func BlobExists(digest string) bool { return PathExists(BlobPath(digest)) }
-func LayerExists(id string) bool    { return PathExists(LayerPath(id)) }
+func PathExists(path string) bool              { _, err := os.Stat(path); return err == nil }
+func (s *Store) blobExists(digest string) bool { return PathExists(s.blobPath(digest)) }
+func (s *Store) layerExists(id string) bool    { return PathExists(s.LayerPath(id)) }
 
 func LayerID(diffID string) string { return strings.TrimPrefix(diffID, "sha256:")[:12] }
 
 // tags.json maps image refs ("docker.io/library/alpine:latest") to the
 // digest of their manifest. The manifest itself is stored as a normal blob.
-func tagsFile() string { return filepath.Join(BasePath, "tags.json") }
+func (s *Store) tagsFile() string { return filepath.Join(s.root, "tags.json") }
 
-func readTags() (map[string]string, error) {
+func (s *Store) readTags() (map[string]string, error) {
 	tags := map[string]string{}
-	b, err := os.ReadFile(tagsFile())
+	b, err := os.ReadFile(s.tagsFile())
 	if os.IsNotExist(err) {
 		return tags, nil // no images pulled yet
 	}
@@ -47,20 +48,20 @@ func readTags() (map[string]string, error) {
 
 // writeTags writes to a temp file and renames it over tags.json.
 // rename is atomic, so a crash can't leave a half-written file.
-func writeTags(tags map[string]string) error {
+func (s *Store) writeTags(tags map[string]string) error {
 	b, err := json.MarshalIndent(tags, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := tagsFile() + ".tmp"
+	tmp := s.tagsFile() + ".tmp"
 	if err := os.WriteFile(tmp, b, 0644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, tagsFile())
+	return os.Rename(tmp, s.tagsFile())
 }
 
-func resolveTag(ref string) (string, error) {
-	tags, err := readTags()
+func (s *Store) resolveTag(ref string) (string, error) {
+	tags, err := s.readTags()
 	if err != nil {
 		return "", err
 	}
@@ -71,18 +72,13 @@ func resolveTag(ref string) (string, error) {
 	return digest, nil
 }
 
-func EnsureDirs() error {
-	dirs := []string{
-		BasePath,
-		filepath.Join(BasePath, "blobs"),
-		filepath.Join(BasePath, "layers"),
-	}
-	for _, d := range dirs {
-		if err := os.MkdirAll(d, 0755); err != nil {
-			return fmt.Errorf("failed to create directory %s: %w", d, err)
+func OpenStore(root string) (*Store, error) {
+	for _, d := range []string{"blobs", "layers"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0755); err != nil {
+			return nil, fmt.Errorf("failed to create directory %s: %w", d, err)
 		}
 	}
-	return nil
+	return &Store{root: root}, nil
 }
 
 func DirSize(path string) (int64, error) {
@@ -103,22 +99,22 @@ func DirSize(path string) (int64, error) {
 	return size, err
 }
 
-func ImageSize(ref string) (int64, error) {
-	manifest, err := ReadManifest(ref)
+func (s *Store) Size(ref string) (int64, error) {
+	manifest, err := s.ReadManifest(ref)
 	if err != nil {
 		return 0, err
 	}
 
-	config, err := ReadConfig(manifest.Config.Digest)
+	config, err := s.ReadConfig(manifest.Config.Digest)
 	if err != nil {
 		return 0, err
 	}
 
-	manifestSize, err := GetManifestSize(ref)
+	manifestSize, err := s.manifestSize(ref)
 	if err != nil {
 		return 0, err
 	}
-	configSize, err := GetConfigSize(manifest.Config.Digest)
+	configSize, err := s.configSize(manifest.Config.Digest)
 	if err != nil {
 		return 0, err
 	}
@@ -126,7 +122,7 @@ func ImageSize(ref string) (int64, error) {
 	var total int64 = manifestSize + configSize
 
 	for _, diffID := range config.Rootfs.DiffIds {
-		size, err := DirSize(LayerPath(LayerID(diffID)))
+		size, err := DirSize(s.LayerPath(LayerID(diffID)))
 		if err != nil {
 			return 0, err
 		}
@@ -137,8 +133,8 @@ func ImageSize(ref string) (int64, error) {
 	return total, nil
 }
 
-func ListImages() ([]string, error) {
-	tags, err := readTags()
+func (s *Store) List() ([]string, error) {
+	tags, err := s.readTags()
 	if err != nil {
 		return nil, err
 	}
@@ -152,26 +148,26 @@ func ListImages() ([]string, error) {
 
 // SaveManifest stores the manifest as a blob named by its sha256,
 // then points ref at that digest.
-func SaveManifest(ref string, raw []byte) error {
+func (s *Store) SaveManifest(ref string, raw []byte) error {
 	sum := sha256.Sum256(raw)
 	digest := "sha256:" + hex.EncodeToString(sum[:])
-	if err := os.WriteFile(BlobPath(digest), raw, 0644); err != nil {
+	if err := os.WriteFile(s.blobPath(digest), raw, 0644); err != nil {
 		return fmt.Errorf("failed to write manifest blob: %w", err)
 	}
-	tags, err := readTags()
+	tags, err := s.readTags()
 	if err != nil {
 		return err
 	}
 	tags[ref] = digest
-	return writeTags(tags)
+	return s.writeTags(tags)
 }
 
-func ReadManifest(ref string) (*registry.Manifest, error) {
-	digest, err := resolveTag(ref)
+func (s *Store) ReadManifest(ref string) (*registry.Manifest, error) {
+	digest, err := s.resolveTag(ref)
 	if err != nil {
 		return nil, err
 	}
-	manifestBytes, err := os.ReadFile(BlobPath(digest))
+	manifestBytes, err := os.ReadFile(s.blobPath(digest))
 	if err != nil {
 		return nil, fmt.Errorf("image corrupted: manifest blob missing: %w", err)
 	}
@@ -183,20 +179,20 @@ func ReadManifest(ref string) (*registry.Manifest, error) {
 	return manifest, nil
 }
 
-func GetManifestSize(ref string) (int64, error) {
-	digest, err := resolveTag(ref)
+func (s *Store) manifestSize(ref string) (int64, error) {
+	digest, err := s.resolveTag(ref)
 	if err != nil {
 		return 0, err
 	}
-	info, err := os.Stat(BlobPath(digest))
+	info, err := os.Stat(s.blobPath(digest))
 	if err != nil {
 		return 0, fmt.Errorf("failed to get manifest size: %w", err)
 	}
 	return info.Size(), nil
 }
 
-func ReadConfig(digest string) (*registry.Config, error) {
-	configBytes, err := os.ReadFile(BlobPath(digest))
+func (s *Store) ReadConfig(digest string) (*registry.Config, error) {
+	configBytes, err := os.ReadFile(s.blobPath(digest))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
@@ -207,16 +203,16 @@ func ReadConfig(digest string) (*registry.Config, error) {
 	return config, nil
 }
 
-func GetConfigSize(digest string) (int64, error) {
-	info, err := os.Stat(BlobPath(digest))
+func (s *Store) configSize(digest string) (int64, error) {
+	info, err := os.Stat(s.blobPath(digest))
 	if err != nil {
 		return 0, fmt.Errorf("failed to get config file size: %w", err)
 	}
 	return info.Size(), nil
 }
 
-func verifyBlob(kind, digest string) error {
-	f, err := os.Open(BlobPath(digest))
+func (s *Store) verifyBlob(kind, digest string) error {
+	f, err := os.Open(s.blobPath(digest))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return fmt.Errorf("image corrupted: %s blob missing: %w", kind, err)
@@ -236,39 +232,39 @@ func verifyBlob(kind, digest string) error {
 	return nil
 }
 
-func VerifyImage(ref string) error {
-	manifestDigest, err := resolveTag(ref)
+func (s *Store) Verify(ref string) error {
+	manifestDigest, err := s.resolveTag(ref)
 	if err != nil {
 		return err
 	}
-	if err := verifyBlob("manifest", manifestDigest); err != nil {
+	if err := s.verifyBlob("manifest", manifestDigest); err != nil {
 		return err
 	}
 
-	manifest, err := ReadManifest(ref)
+	manifest, err := s.ReadManifest(ref)
 	if err != nil {
 		return err
 	}
-	if err := verifyBlob("config", manifest.Config.Digest); err != nil {
+	if err := s.verifyBlob("config", manifest.Config.Digest); err != nil {
 		return err
 	}
 
-	config, err := ReadConfig(manifest.Config.Digest)
+	config, err := s.ReadConfig(manifest.Config.Digest)
 	if err != nil {
 		return err
 	}
 
 	for _, diffID := range config.Rootfs.DiffIds {
 		id := LayerID(diffID)
-		if !PathExists(LayerPath(id)) {
+		if !PathExists(s.LayerPath(id)) {
 			return fmt.Errorf("image corrupted: missing layer directory with ID: %s", id)
 		}
 	}
 	return nil
 }
 
-func RemoveImage(ref string) error {
-	tags, err := readTags()
+func (s *Store) Remove(ref string) error {
+	tags, err := s.readTags()
 	if err != nil {
 		return err
 	}
@@ -276,11 +272,11 @@ func RemoveImage(ref string) error {
 		return fmt.Errorf("image tag %s does not exist", ref)
 	}
 	delete(tags, ref)
-	if err := writeTags(tags); err != nil {
+	if err := s.writeTags(tags); err != nil {
 		return fmt.Errorf("failed to remove tag %s: %w", ref, err)
 	}
 	fmt.Printf("Untagged: %s\n", ref)
-	deleted, err := PruneVerbose()
+	deleted, err := s.prune()
 	if err != nil {
 		return fmt.Errorf("prune failed: %w", err)
 	}
@@ -291,33 +287,33 @@ func RemoveImage(ref string) error {
 	return nil
 }
 
-func Prune() error {
-	_, err := PruneVerbose()
+func (s *Store) Prune() error {
+	_, err := s.prune()
 	return err
 }
 
-func PruneVerbose() ([]string, error) {
+func (s *Store) prune() ([]string, error) {
 	deleted := make([]string, 0)
 	activeBlobs := make(map[string]bool)
 	activeLayers := make(map[string]bool)
 
-	tags, err := readTags()
+	tags, err := s.readTags()
 	if err != nil {
 		return nil, err
 	}
 
 	for ref, manifestDigest := range tags {
-		if err := VerifyImage(ref); err != nil {
+		if err := s.Verify(ref); err != nil {
 			continue
 		}
-		manifest, err := ReadManifest(ref)
+		manifest, err := s.ReadManifest(ref)
 		if err != nil {
 			continue
 		}
 
 		activeBlobs[manifestDigest] = true
 		activeBlobs[manifest.Config.Digest] = true
-		config, err := ReadConfig(manifest.Config.Digest)
+		config, err := s.ReadConfig(manifest.Config.Digest)
 		if err != nil {
 			continue
 		}
@@ -327,7 +323,7 @@ func PruneVerbose() ([]string, error) {
 		}
 	}
 
-	blobsDir := filepath.Join(BasePath, "blobs")
+	blobsDir := filepath.Join(s.root, "blobs")
 	if PathExists(blobsDir) {
 		blobs, err := os.ReadDir(blobsDir)
 		if err == nil {
@@ -339,7 +335,7 @@ func PruneVerbose() ([]string, error) {
 		}
 	}
 
-	layersDir := filepath.Join(BasePath, "layers")
+	layersDir := filepath.Join(s.root, "layers")
 	if PathExists(layersDir) {
 		layers, err := os.ReadDir(layersDir)
 		if err == nil {

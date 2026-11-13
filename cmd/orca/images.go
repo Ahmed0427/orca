@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-
-	"github.com/ahmed0427/orca/internal/image"
 )
 
 func imagesCommand(args []string) {
@@ -13,7 +11,8 @@ func imagesCommand(args []string) {
 		fmt.Fprintf(os.Stderr, "Usage: %s images\n", os.Args[0])
 		return
 	}
-	images, err := image.ListImages()
+	store := openStore()
+	images, err := store.List()
 	if err != nil {
 		log.Fatalf("failed to list images: %v\n", err)
 	}
@@ -24,7 +23,7 @@ func imagesCommand(args []string) {
 
 	fmt.Printf("%-35s %-10s\n", "IMAGE", "DISK USAGE")
 	for _, ref := range images {
-		size, err := image.ImageSize(ref)
+		size, err := store.Size(ref)
 		if err != nil {
 			fmt.Printf("%-35s %-10s\n", ref, err.Error())
 			continue

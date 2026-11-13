@@ -8,14 +8,13 @@ import (
 	"testing"
 )
 
-func setupStore(t *testing.T) {
+func setupStore(t *testing.T) *Store {
 	t.Helper()
-	old := BasePath
-	BasePath = t.TempDir() // deleted automatically after the test
-	t.Cleanup(func() { BasePath = old })
-	if err := EnsureDirs(); err != nil {
+	s, err := OpenStore(t.TempDir()) // deleted automatically after the test
+	if err != nil {
 		t.Fatal(err)
 	}
+	return s
 }
 
 func digestOf(b []byte) string {
@@ -25,103 +24,103 @@ func digestOf(b []byte) string {
 
 // saveFakeImage writes the smallest image VerifyImage accepts:
 // a config blob, one layer dir, and a manifest pointing at them.
-func saveFakeImage(t *testing.T, ref string) (manifestDigest, configDigest string) {
+func saveFakeImage(t *testing.T, s *Store, ref string) (manifestDigest, configDigest string) {
 	t.Helper()
 	diffID := "sha256:aaaaaaaaaaaaaaaa"
 	config := []byte(fmt.Sprintf(`{"rootfs":{"diff_ids":[%q]}}`, diffID))
 	configDigest = digestOf(config)
-	if err := os.WriteFile(BlobPath(configDigest), config, 0644); err != nil {
+	if err := os.WriteFile(s.blobPath(configDigest), config, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(LayerPath(LayerID(diffID)), 0755); err != nil {
+	if err := os.MkdirAll(s.LayerPath(LayerID(diffID)), 0755); err != nil {
 		t.Fatal(err)
 	}
 	manifest := []byte(fmt.Sprintf(`{"config":{"digest":%q}}`, configDigest))
-	if err := SaveManifest(ref, manifest); err != nil {
+	if err := s.SaveManifest(ref, manifest); err != nil {
 		t.Fatal(err)
 	}
 	return digestOf(manifest), configDigest
 }
 
 func TestSaveAndReadManifest(t *testing.T) {
-	setupStore(t)
+	s := setupStore(t)
 	ref := "docker.io/library/alpine:latest"
-	manifestDigest, configDigest := saveFakeImage(t, ref)
+	manifestDigest, configDigest := saveFakeImage(t, s, ref)
 
-	if !BlobExists(manifestDigest) {
+	if !s.blobExists(manifestDigest) {
 		t.Fatalf("manifest not stored as blob %s", manifestDigest)
 	}
-	m, err := ReadManifest(ref)
+	m, err := s.ReadManifest(ref)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if m.Config.Digest != configDigest {
 		t.Errorf("config digest = %s, want %s", m.Config.Digest, configDigest)
 	}
-	images, err := ListImages()
+	images, err := s.List()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(images) != 1 || images[0] != ref {
-		t.Errorf("ListImages() = %v, want [%s]", images, ref)
+		t.Errorf("s.List() = %v, want [%s]", images, ref)
 	}
 }
 
 func TestReadManifestUnknownRef(t *testing.T) {
-	setupStore(t)
-	if _, err := ReadManifest("docker.io/library/nope:latest"); err == nil {
+	s := setupStore(t)
+	if _, err := s.ReadManifest("docker.io/library/nope:latest"); err == nil {
 		t.Fatal("expected error for unknown ref")
 	}
 }
 
 func TestPruneKeepsTaggedImage(t *testing.T) {
-	setupStore(t)
-	manifestDigest, configDigest := saveFakeImage(t, "docker.io/library/alpine:latest")
+	s := setupStore(t)
+	manifestDigest, configDigest := saveFakeImage(t, s, "docker.io/library/alpine:latest")
 
-	if err := Prune(); err != nil {
+	if err := s.Prune(); err != nil {
 		t.Fatal(err)
 	}
-	if !BlobExists(manifestDigest) || !BlobExists(configDigest) {
+	if !s.blobExists(manifestDigest) || !s.blobExists(configDigest) {
 		t.Fatal("prune deleted blobs of a tagged image")
 	}
 }
 
 func TestRemoveImageWithSharedManifest(t *testing.T) {
-	setupStore(t)
+	s := setupStore(t)
 	// two names for the same image share one manifest blob
-	manifestDigest, _ := saveFakeImage(t, "docker.io/library/alpine:latest")
-	saveFakeImage(t, "docker.io/library/alpine:3")
+	manifestDigest, _ := saveFakeImage(t, s, "docker.io/library/alpine:latest")
+	saveFakeImage(t, s, "docker.io/library/alpine:3")
 
-	if err := RemoveImage("docker.io/library/alpine:latest"); err != nil {
+	if err := s.Remove("docker.io/library/alpine:latest"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ReadManifest("docker.io/library/alpine:3"); err != nil {
+	if _, err := s.ReadManifest("docker.io/library/alpine:3"); err != nil {
 		t.Fatalf("other tag broken after remove: %v", err)
 	}
 
-	if err := RemoveImage("docker.io/library/alpine:3"); err != nil {
+	if err := s.Remove("docker.io/library/alpine:3"); err != nil {
 		t.Fatal(err)
 	}
-	if BlobExists(manifestDigest) {
+	if s.blobExists(manifestDigest) {
 		t.Error("manifest blob not pruned after last tag removed")
 	}
 }
 
 func TestVerifyDetectsTamperedManifest(t *testing.T) {
-	setupStore(t)
+	s := setupStore(t)
 	ref := "docker.io/library/alpine:latest"
-	manifestDigest, configDigest := saveFakeImage(t, ref)
+	manifestDigest, configDigest := saveFakeImage(t, s, ref)
 
-	if err := VerifyImage(ref); err != nil {
+	if err := s.Verify(ref); err != nil {
 		t.Fatalf("fresh image failed verify: %v", err)
 	}
 	// still points at the valid config, so only the manifest hash check
 	// can notice the bytes changed
 	tampered := []byte(fmt.Sprintf(`{"config":{"digest":%q},"extra":1}`, configDigest))
-	if err := os.WriteFile(BlobPath(manifestDigest), tampered, 0644); err != nil {
+	if err := os.WriteFile(s.blobPath(manifestDigest), tampered, 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := VerifyImage(ref); err == nil {
+	if err := s.Verify(ref); err == nil {
 		t.Fatal("verify passed on tampered manifest")
 	}
 }

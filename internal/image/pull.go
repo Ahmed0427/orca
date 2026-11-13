@@ -8,7 +8,7 @@ import (
 	"github.com/ahmed0427/orca/internal/registry"
 )
 
-func PullImage(ref registry.Reference) error {
+func (s *Store) Pull(ref registry.Reference) error {
 	client, err := registry.NewClient(ref)
 	if err != nil {
 		return fmt.Errorf("failed to create client: %w", err)
@@ -24,7 +24,7 @@ func PullImage(ref registry.Reference) error {
 	}
 
 	fullRef := ref.String()
-	if err := SaveManifest(fullRef, manifestResult.RawBytes); err != nil {
+	if err := s.SaveManifest(fullRef, manifestResult.RawBytes); err != nil {
 		return fmt.Errorf("failed to write manifest: %w", err)
 	}
 
@@ -34,7 +34,7 @@ func PullImage(ref registry.Reference) error {
 		return fmt.Errorf("failed to get config: %w", err)
 	}
 
-	if err := os.WriteFile(BlobPath(confDigest), confBytes, 0644); err != nil {
+	if err := os.WriteFile(s.blobPath(confDigest), confBytes, 0644); err != nil {
 		return fmt.Errorf("failed to write config blob: %w", err)
 	}
 
@@ -48,7 +48,7 @@ func PullImage(ref registry.Reference) error {
 	mp := NewMultiProgress(pre, post)
 
 	for _, l := range manifestResult.Manifest.Layers {
-		if !BlobExists(l.Digest) {
+		if !s.blobExists(l.Digest) {
 			title := strings.TrimPrefix(l.Digest, "sha256:")[:12]
 			mp.AddTask(title, l.Digest, l.Size)
 		}
@@ -57,7 +57,7 @@ func PullImage(ref registry.Reference) error {
 
 	for _, task := range mp.Tasks {
 		err := func() error {
-			dst, err := os.Create(BlobPath(task.ID))
+			dst, err := os.Create(s.blobPath(task.ID))
 			if err != nil {
 				return fmt.Errorf("failed to create layer file: %w", err)
 			}
@@ -80,17 +80,17 @@ func PullImage(ref registry.Reference) error {
 		diffID := conf.Rootfs.DiffIds[i]
 		id := LayerID(diffID)
 
-		if LayerExists(id) {
-			_ = os.Remove(BlobPath(l.Digest))
+		if s.layerExists(id) {
+			_ = os.Remove(s.blobPath(l.Digest))
 			continue
 		}
 
-		blobFile, err := os.Open(BlobPath(l.Digest))
+		blobFile, err := os.Open(s.blobPath(l.Digest))
 		if err != nil {
 			return fmt.Errorf("failed to open layer blob %s: %w", l.Digest, err)
 		}
 
-		tmpPath := LayerPath(id) + ".tmp"
+		tmpPath := s.LayerPath(id) + ".tmp"
 		_ = os.RemoveAll(tmpPath)
 
 		if err := os.MkdirAll(tmpPath, 0755); err != nil {
@@ -105,12 +105,12 @@ func PullImage(ref registry.Reference) error {
 		}
 		blobFile.Close()
 
-		if err := os.Rename(tmpPath, LayerPath(id)); err != nil {
+		if err := os.Rename(tmpPath, s.LayerPath(id)); err != nil {
 			_ = os.RemoveAll(tmpPath)
 			return fmt.Errorf("failed committing layer %s: %w", id, err)
 		}
 
-		_ = os.Remove(BlobPath(l.Digest))
+		_ = os.Remove(s.blobPath(l.Digest))
 	}
 
 	fmt.Println("Done")
