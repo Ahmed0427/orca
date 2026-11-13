@@ -61,6 +61,14 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 			continue
 		}
 
+		// a later entry replaces an earlier one; removing it first also
+		// means nothing below writes through a symlink at target
+		if info, err := os.Lstat(target); err == nil && (!info.IsDir() || header.Typeflag != tar.TypeDir) {
+			if err := os.RemoveAll(target); err != nil {
+				return fmt.Errorf("failed to replace %s: %w", target, err)
+			}
+		}
+
 		switch header.Typeflag {
 		case tar.TypeDir:
 			if err := os.MkdirAll(target, header.FileInfo().Mode()); err != nil {
@@ -87,7 +95,6 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory: %w", err)
 			}
-			_ = os.Remove(target)
 			if err := os.Symlink(header.Linkname, target); err != nil {
 				return fmt.Errorf("failed to create symlink: %w", err)
 			}
@@ -100,7 +107,6 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 			if err := os.MkdirAll(targetDirPath, 0755); err != nil {
 				return fmt.Errorf("failed to create parent directory: %w", err)
 			}
-			_ = os.Remove(target)
 			if err := os.Link(old, target); err != nil {
 				return fmt.Errorf("failed to create link from %s to %s: %w", old, target, err)
 			}
@@ -124,14 +130,15 @@ func extractLayer(compressedStream io.Reader, targetDir string) error {
 }
 
 // safeJoin returns root/name, or an error if writing there could touch
-// a file outside root: name is absolute or has "..", or it goes through
-// or lands on a symlink, which could point anywhere on the host.
+// a file outside root: name is absolute or has "..", or one of its
+// folders is a symlink, which could point anywhere on the host.
+// extractLayer replaces a symlink at name itself before writing.
 func safeJoin(root, name string) (string, error) {
 	if !filepath.IsLocal(name) {
 		return "", fmt.Errorf("layer path %q is outside the layer", name)
 	}
 	path := root
-	for part := range strings.SplitSeq(filepath.Clean(name), "/") {
+	for part := range strings.SplitSeq(filepath.Dir(filepath.Clean(name)), "/") {
 		path = filepath.Join(path, part)
 		info, err := os.Lstat(path)
 		if err != nil {

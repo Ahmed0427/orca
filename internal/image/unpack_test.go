@@ -73,12 +73,6 @@ func TestExtractLayerStaysInside(t *testing.T) {
 				{Name: "link/evil", Typeflag: tar.TypeReg},
 			}
 		}},
-		{"file over a symlink", func(outside string) []tar.Header {
-			return []tar.Header{
-				{Name: "link", Typeflag: tar.TypeSymlink, Linkname: outside + "/evil"},
-				{Name: "link", Typeflag: tar.TypeReg},
-			}
-		}},
 		{"hard link to outside", func(outside string) []tar.Header {
 			return []tar.Header{{Name: "evil", Typeflag: tar.TypeLink, Linkname: "../../../../../.." + outside + "/target"}}
 		}},
@@ -119,5 +113,43 @@ func TestExtractLayerKeepsModes(t *testing.T) {
 		if info.Mode() != want {
 			t.Errorf("%s mode = %v, want %v", name, info.Mode(), want)
 		}
+	}
+}
+
+// A later entry replaces an earlier one with the same name. Replacing a
+// symlink must not write through it.
+func TestExtractLayerReplacesEntries(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	if err := os.Chmod(outside, 0700); err != nil {
+		t.Fatal(err)
+	}
+	l := layer(t,
+		tar.Header{Name: "file", Typeflag: tar.TypeSymlink, Linkname: outside + "/evil"},
+		tar.Header{Name: "file", Typeflag: tar.TypeReg, Mode: 0644},
+		tar.Header{Name: "dir", Typeflag: tar.TypeSymlink, Linkname: outside},
+		tar.Header{Name: "dir/", Typeflag: tar.TypeDir, Mode: 0777},
+		tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Linkname: "old"},
+		tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Linkname: "new"},
+		tar.Header{Name: "hard", Typeflag: tar.TypeLink, Linkname: "link"}, // link(2) doesn't follow symlinks
+	)
+	if err := extractLayer(l, dir); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "file")); err != nil || string(b) != "data" {
+		t.Errorf("file = %q, %v; want \"data\"", b, err)
+	}
+	if info, err := os.Lstat(filepath.Join(dir, "dir")); err != nil || !info.IsDir() {
+		t.Errorf("dir is not a real folder: %v, %v", info, err)
+	}
+	for _, name := range []string{"link", "hard"} {
+		if target, err := os.Readlink(filepath.Join(dir, name)); err != nil || target != "new" {
+			t.Errorf("%s -> %q, %v; want -> new", name, target, err)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(outside, "evil")); err == nil {
+		t.Error("replacing a symlink wrote through it")
+	}
+	if info, err := os.Stat(outside); err != nil || info.Mode().Perm() != 0700 {
+		t.Errorf("replacing a symlink changed the folder it pointed to: %v, %v", info, err)
 	}
 }
