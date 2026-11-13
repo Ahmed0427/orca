@@ -84,33 +84,31 @@ func IDs() ([]string, error) {
 }
 
 func Remove(id string) error {
-	containerPath := stateDir(id)
-	rootDir := filepath.Join(containerPath, "root")
+	c, err := Load(id)
+	if err != nil {
+		c = &Container{ID: id} // state is missing or broken: still clean up what we can
+	}
 
 	if err := cgroupFor(id).Destroy(); err != nil {
 		log.Printf("warning: failed to remove cgroup dir: %v", err)
 	}
 
-	procTarget := filepath.Join(rootDir, "proc")
+	procTarget := filepath.Join(c.rootfs(), "proc")
 	if err := syscall.Unmount(procTarget, syscall.MNT_DETACH); err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.EINVAL) {
 			log.Printf("warning: failed to unmount procfs: %v", err)
 		}
 	}
 
-	if err := syscall.Unmount(rootDir, syscall.MNT_DETACH); err != nil {
+	if err := syscall.Unmount(c.rootfs(), syscall.MNT_DETACH); err != nil {
 		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.EINVAL) {
 			log.Printf("warning: failed to unmount overlay root: %v", err)
 		}
 	}
 
-	endpoint := &Endpoint{ContainerID: id}
-	if c, err := Load(id); err == nil {
-		endpoint = c.endpoint()
-	}
-	endpoint.Detach()
+	c.endpoint().Detach()
 
-	if err := os.RemoveAll(containerPath); err != nil && !os.IsNotExist(err) {
+	if err := os.RemoveAll(c.dir()); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove container directory: %w", err)
 	}
 

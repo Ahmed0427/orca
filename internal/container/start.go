@@ -68,10 +68,6 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 		}
 	}()
 
-	if err := mountOverlay(id, img); err != nil {
-		return nil, err
-	}
-
 	if len(cmd) == 0 {
 		cmd = img.Config.Config.Cmd
 	}
@@ -85,6 +81,9 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 		Ports:     opts.Ports,
 		Limits:    opts.Limits,
 		CreatedAt: time.Now(),
+	}
+	if err := c.mountOverlay(img); err != nil {
+		return nil, err
 	}
 	if err := c.save(); err != nil {
 		return nil, err
@@ -249,15 +248,14 @@ func createDir() (string, error) {
 	return id, nil
 }
 
-func mountOverlay(id string, img *image.Image) error {
+func (c *Container) mountOverlay(img *image.Image) error {
 	lowers, err := img.LayerDirs()
 	if err != nil {
 		return err
 	}
-	containerPath := stateDir(id)
-	upper := filepath.Join(containerPath, "upper")
-	work := filepath.Join(containerPath, "work")
-	root := filepath.Join(containerPath, "root")
+	upper := filepath.Join(c.dir(), "upper")
+	work := filepath.Join(c.dir(), "work")
+	root := c.rootfs()
 	for _, d := range []string{upper, work, root} {
 		if err := os.MkdirAll(d, 0755); err != nil {
 			return err

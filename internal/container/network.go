@@ -147,23 +147,22 @@ func setupPortMapping(containerIP, portMap string) {
 		return
 	}
 
-	ports := strings.Split(portMap, ":")
-	if len(ports) != 2 {
+	hostPort, containerPort, ok := splitPorts(portMap)
+	if !ok {
 		log.Fatalf("port mapping must provide two ports in form 'hostPort:ContainerPort'")
 	}
 
-	hostPort, containerPort := ports[0], ports[1]
 	target := containerIP + ":" + containerPort
-	portChain := fmt.Sprintf("ORCA-P-%s", hostPort)
+	chain := portChain(hostPort)
 
-	_ = runCmdSilent("iptables", "-t", "nat", "-N", portChain)
-	_ = runCmdSilent("iptables", "-t", "nat", "-F", portChain)
+	_ = runCmdSilent("iptables", "-t", "nat", "-N", chain)
+	_ = runCmdSilent("iptables", "-t", "nat", "-F", chain)
 
-	addRuleIfMissing("nat", "ORCA-DNAT", "-p", "tcp", "--dport", hostPort, "-j", portChain)
+	addRuleIfMissing("nat", "ORCA-DNAT", "-p", "tcp", "--dport", hostPort, "-j", chain)
 
 	runCmd("iptables",
 		"-t", "nat",
-		"-I", portChain, "1",
+		"-I", chain, "1",
 		"-p", "tcp",
 		"-j", "DNAT",
 		"--to-destination", target,
@@ -209,32 +208,37 @@ func allocateIP() string {
 
 func (e *Endpoint) Detach() {
 	name := e.netns()
-	portMap := e.Ports
 	vethHost := fmt.Sprintf("veth-%s", name)
 	_ = runCmdSilent("ip", "link", "del", vethHost)
 	_ = runCmdSilent("ip", "netns", "del", name)
 
-	if portMap != "" {
-		ports := strings.Split(portMap, ":")
-		if len(ports) != 2 {
-			log.Printf("Warning: invalid port mapping format: %s", portMap)
-			return
-		}
-		hostPort := ports[0]
-
-		// remove the link from the main chain first
-		portChain := fmt.Sprintf("ORCA-P-%s", hostPort)
-		_ = runCmdSilent("iptables",
-			"-t", "nat",
-			"-D", "ORCA-DNAT",
-			"-p", "tcp",
-			"--dport", hostPort,
-			"-j", portChain,
-		)
-		_ = runCmdSilent("iptables", "-t", "nat", "-F", portChain)
-		_ = runCmdSilent("iptables", "-t", "nat", "-X", portChain)
+	hostPort, _, ok := splitPorts(e.Ports)
+	if !ok {
+		return
 	}
+	// remove the link from the main chain first
+	chain := portChain(hostPort)
+	_ = runCmdSilent("iptables",
+		"-t", "nat",
+		"-D", "ORCA-DNAT",
+		"-p", "tcp",
+		"--dport", hostPort,
+		"-j", chain,
+	)
+	_ = runCmdSilent("iptables", "-t", "nat", "-F", chain)
+	_ = runCmdSilent("iptables", "-t", "nat", "-X", chain)
 }
+
+// splitPorts parses "hostPort:containerPort".
+func splitPorts(portMap string) (hostPort, containerPort string, ok bool) {
+	hostPort, containerPort, ok = strings.Cut(portMap, ":")
+	return hostPort, containerPort, ok && hostPort != "" && containerPort != "" &&
+		!strings.Contains(containerPort, ":")
+}
+
+// portChain names the iptables chain that forwards hostPort. Setup and
+// cleanup must agree on it, or cleanup leaves the rule behind.
+func portChain(hostPort string) string { return "ORCA-P-" + hostPort }
 
 // Teardown removes the bridge and orca's iptables rules. Containers
 // must be removed first; each one deletes its own namespace and veth.
