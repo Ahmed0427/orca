@@ -142,3 +142,34 @@ func TestRmIsFast(t *testing.T) {
 		t.Errorf("rm took %v, want under 1s", d)
 	}
 }
+
+func TestRmKillsAllProcesses(t *testing.T) {
+	removeNewContainers(t)
+	id := runDetached(t, "sh", "-c", "sleep 1000 & sleep 1000")
+	cgroup := "/sys/fs/cgroup/orca/" + id
+
+	var pids []string
+	for range 50 { // sh may not have forked yet
+		b, err := os.ReadFile(cgroup + "/cgroup.procs")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pids = strings.Fields(string(b)); len(pids) >= 2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(pids) < 2 {
+		t.Fatalf("want at least 2 processes in the container, got %v", pids)
+	}
+
+	orca(t, "rm", id)
+	for _, pid := range pids {
+		if _, err := os.Stat("/proc/" + pid); err == nil {
+			t.Errorf("process %s still alive after rm", pid)
+		}
+	}
+	if _, err := os.Stat(cgroup); err == nil {
+		t.Errorf("cgroup %s still exists after rm", cgroup)
+	}
+}

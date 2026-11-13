@@ -6,8 +6,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 const cgroupRoot = "/sys/fs/cgroup/orca"
@@ -66,27 +67,56 @@ func (g *Cgroup) setLimits(l Limits) error {
 	return nil
 }
 
+// Destroy kills every process in the cgroup and removes it.
 func (g *Cgroup) Destroy() error {
-	parentProcs := filepath.Join(cgroupRoot, "cgroup.procs")
-	var err error
-	for i := 0; i < 15; i++ {
-		data, readErr := os.ReadFile(filepath.Join(g.path, "cgroup.procs"))
-		if readErr == nil {
-			for _, pidStr := range strings.Fields(string(data)) {
-				if pid, convErr := strconv.Atoi(pidStr); convErr == nil {
-					_ = syscall.Kill(pid, syscall.SIGKILL)
-					_ = os.WriteFile(parentProcs, []byte(pidStr), 0644)
-				}
-			}
-		}
+	err := os.WriteFile(filepath.Join(g.path, "cgroup.kill"), []byte("1"), 0644)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := g.waitEmpty(2 * time.Second); err != nil {
+		return err
+	}
+	return os.Remove(g.path)
+}
 
-		err = os.Remove(g.path)
-		if err == nil || os.IsNotExist(err) {
+// waitEmpty returns once cgroup.events says "populated 0". inotify makes
+// the kernel wake us when that file changes, so there's no polling.
+func (g *Cgroup) waitEmpty(timeout time.Duration) error {
+	events := filepath.Join(g.path, "cgroup.events")
+	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(fd)
+	if _, err := unix.InotifyAddWatch(fd, events, unix.IN_MODIFY); err != nil {
+		return err
+	}
+
+	deadline := time.Now().Add(timeout)
+	buf := make([]byte, 4096)
+	for {
+		data, err := os.ReadFile(events)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(data), "populated 0") {
 			return nil
 		}
-		time.Sleep(100 * time.Millisecond)
+		left := time.Until(deadline)
+		if left <= 0 {
+			return fmt.Errorf("processes still running in %s", g.path)
+		}
+		fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
+		if _, err := unix.Poll(fds, int(left.Milliseconds())); err != nil && err != unix.EINTR {
+			return err
+		}
+		if fds[0].Revents&unix.POLLIN != 0 {
+			unix.Read(fd, buf) // drain the event
+		}
 	}
-	return err
 }
 
 func ifEmpty(s, def string) string {
