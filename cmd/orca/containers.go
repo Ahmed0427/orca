@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/ahmed0427/orca/internal/container"
-	"github.com/ahmed0427/orca/internal/image"
 )
 
 func containersCommand(args []string) {
@@ -41,20 +39,9 @@ func containersCommand(args []string) {
 			command = command[:12] + "…"
 		}
 
-		status := "Up"
-		path := container.Path(id)
-		if image.PathExists(filepath.Join(path, "exit-code")) {
-			exitCodeBytes, err := os.ReadFile(filepath.Join(path, "exit-code"))
-			if err == nil {
-				status = fmt.Sprintf("Exited (%s)", strings.TrimSpace(string(exitCodeBytes)))
-			} else {
-				status = "Exited"
-			}
-		}
-
 		createdAgo := time.Since(c.CreatedAt).Truncate(time.Second).String() + " ago"
 
 		fmt.Printf("%-15s %-35s %-15s %-12s %s\n",
-			c.ID, c.Image, command, status, createdAgo)
+			c.ID, c.Image, command, c.Status(), createdAgo)
 	}
 }

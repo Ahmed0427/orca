@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -119,19 +118,24 @@ func StartAttached(c *Container) error {
 		}
 	}()
 
-	err := exeCmd.Wait()
-	exitCode := 0
-	if err != nil {
+	return c.wait(exeCmd)
+}
+
+// wait blocks until the container's first process exits, then frees
+// its network and records the exit code.
+func (c *Container) wait(cmd *exec.Cmd) error {
+	code := 0
+	if err := cmd.Wait(); err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok {
-			exitCode = exitErr.ExitCode()
+			code = exitErr.ExitCode()
 		} else {
-			exitCode = 1
+			code = 1
 		}
 	}
 
 	CleanupContainerNet(c.ID, c.Ports)
-	return os.WriteFile(filepath.Join(c.dir(), "exit-code"),
-		[]byte(strconv.Itoa(exitCode)), 0644)
+	c.ExitCode = &code
+	return c.save()
 }
 
 func StartDetached(c *Container) error {
@@ -188,19 +192,7 @@ func RunShim(id string) error {
 		log.Printf("warning: cgroup apply failed: %v", err)
 	}
 
-	err = exeCmd.Wait()
-	exitCode := 0
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			exitCode = exitErr.ExitCode()
-		} else {
-			exitCode = 1
-		}
-	}
-
-	CleanupContainerNet(c.ID, c.Ports)
-	return os.WriteFile(filepath.Join(stateDir, "exit-code"),
-		[]byte(strconv.Itoa(exitCode)), 0644)
+	return c.wait(exeCmd)
 }
 
 func CreateContainerDir() (string, error) {

@@ -20,6 +20,14 @@ type Container struct {
 	Ports     string
 	Limits    CgroupSpecs
 	CreatedAt time.Time
+	ExitCode  *int // nil while running
+}
+
+func (c *Container) Status() string {
+	if c.ExitCode != nil {
+		return fmt.Sprintf("Exited (%d)", *c.ExitCode)
+	}
+	return "Up"
 }
 
 func (c *Container) dir() string    { return Path(c.ID) }
