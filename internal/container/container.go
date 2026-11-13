@@ -22,6 +22,7 @@ type Container struct {
 	Cmd        []string
 	Env        []string
 	WorkingDir string
+	User       string
 	Ports      string
 	IP         string
 	Limits     Limits

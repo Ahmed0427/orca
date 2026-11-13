@@ -221,3 +221,10 @@ func TestRunHasDevptsAndShm(t *testing.T) {
 	removeNewContainers(t)
 	orca(t, "run", testImage, "sh", "-c", "grep -q ' /dev/pts devpts ' /proc/mounts && touch /dev/shm/x")
 }
+
+func TestRunAsImageUser(t *testing.T) {
+	removeNewContainers(t)
+	if out := orca(t, "run", realImage, "id", "-un"); strings.TrimSpace(out) != "haproxy" {
+		t.Errorf("user = %q, want haproxy", out)
+	}
+}

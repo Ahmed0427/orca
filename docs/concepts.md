@@ -40,6 +40,12 @@ Two more filesystems go inside it. `devpts` on `/dev/pts` makes terminals (ptys)
 
 **Where in orca:** `mountDev` in `init.go`.
 
+## Users: the kernel only knows numbers
+
+A process runs as a uid and gid (numbers). Names like `haproxy` exist only in `/etc/passwd` and `/etc/group`, so inside a container they come from the image's files, not the host's. Files store owner numbers too, which is why extracting a layer must keep them. A process switches with `setgroups`, `setgid`, then `setuid`, in that order: once it gives up root, it can't change its groups any more.
+
+**Where in orca:** `resolveUser` in `user.go`, `switchUser` in `init.go`, owners kept in `unpack.go`.
+
 ## cgroups v2: what a process can use
 
 A cgroup is a folder under `/sys/fs/cgroup`. The processes listed in its `cgroup.procs` share the limits written in its files (`memory.max`, `cpu.max`, `pids.max`). A child process starts in its parent's cgroup, so a container can't escape its limits. Two files make cleanup easy: writing `1` to `cgroup.kill` kills every process inside, and `cgroup.events` says `populated 0` once it's empty.

@@ -84,6 +84,7 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 		Cmd:        argv(img.Config.Config.Entrypoint, img.Config.Config.Cmd, cmd),
 		Env:        env,
 		WorkingDir: cmp.Or(img.Config.Config.WorkingDir, "/"),
+		User:       img.Config.Config.User,
 		Ports:      opts.Ports,
 		Limits:     opts.Limits,
 		CreatedAt:  time.Now(),

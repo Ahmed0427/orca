@@ -3,6 +3,7 @@ package container
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"strings"
@@ -53,6 +54,9 @@ func Init(id string) error {
 	if len(c.Cmd) == 0 {
 		return errors.New("no command given and the image has no default command")
 	}
+	if err := switchUser(c.User); err != nil {
+		return err
+	}
 	for _, kv := range c.Env {
 		if p, ok := strings.CutPrefix(kv, "PATH="); ok {
 			// LookPath searches orca's own PATH, which is still the host's
@@ -66,6 +70,44 @@ func Init(id string) error {
 		return fmt.Errorf("command %q not found in the container", c.Cmd[0])
 	}
 	return syscall.Exec(path, c.Cmd, append(c.Env, "HOSTNAME="+c.ID))
+}
+
+// switchUser drops root for the image's user. Init calls it last,
+// because mounting and writing files above need root.
+func switchUser(spec string) error {
+	passwd, err := readIfExists("/etc/passwd")
+	if err != nil {
+		return err
+	}
+	group, err := readIfExists("/etc/group")
+	if err != nil {
+		return err
+	}
+	uid, gid, err := resolveUser(spec, passwd, group)
+	if err != nil {
+		return err
+	}
+	// drop the supplementary groups orca inherited from the host
+	if err := syscall.Setgroups(nil); err != nil {
+		return fmt.Errorf("failed to clear groups: %w", err)
+	}
+	if err := syscall.Setgid(gid); err != nil {
+		return fmt.Errorf("failed to set group: %w", err)
+	}
+	if err := syscall.Setuid(uid); err != nil {
+		return fmt.Errorf("failed to set user: %w", err)
+	}
+	return nil
+}
+
+// readIfExists returns "" for a missing file: images without /etc/passwd
+// can still use numeric users.
+func readIfExists(path string) (string, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	return string(b), err
 }
 
 func changeRoot(newRoot string) error {

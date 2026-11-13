@@ -53,6 +53,7 @@ type Config struct {
 		Cmd        []string `json:"Cmd"`
 		Env        []string `json:"Env"`
 		WorkingDir string   `json:"WorkingDir"`
+		User       string   `json:"User"`
 	} `json:"config"`
 	Created time.Time `json:"created"`
 	History []struct {
