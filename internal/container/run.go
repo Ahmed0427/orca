@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -158,16 +159,31 @@ func StartDetached(c *Container) error {
 	shimCmd.Stdout = shimLog
 	shimCmd.Stderr = shimLog
 
+	ready, readyW, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	defer ready.Close()
+	shimCmd.ExtraFiles = []*os.File{readyW} // fd 3 in the shim
+
 	if err := shimCmd.Start(); err != nil {
 		return err
 	}
+	readyW.Close()
 	shimCmd.Process.Release()
+
+	// returns once the shim closes fd 3 (container started) or exits
+	io.Copy(io.Discard, ready)
 
 	fmt.Println(c.ID)
 	return nil
 }
 
 func RunShim(id string) error {
+	ready := os.NewFile(3, "ready")
+	defer ready.Close()
+	unix.CloseOnExec(3) // must not leak into the container, or run -d waits for it to exit
+
 	c, err := Load(id)
 	if err != nil {
 		return err
@@ -195,6 +211,7 @@ func RunShim(id string) error {
 	if err := SetupCgroups(c.ID, c.Limits, exeCmd.Process.Pid); err != nil {
 		log.Printf("warning: cgroup apply failed: %v", err)
 	}
+	ready.Close()
 
 	return c.wait(exeCmd)
 }
