@@ -3,6 +3,7 @@ package container
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -10,6 +11,7 @@ import (
 // user is who the container's process runs as.
 type user struct {
 	uid, gid int
+	groups   []int // other groups that list the user in /etc/group
 }
 
 // resolveUser turns an image's User ("name", "uid", "name:group",
@@ -36,7 +38,30 @@ func resolveUser(spec, passwd, group string) (user, error) {
 			return u, fmt.Errorf("bad passwd line for %q: %w", userPart, err)
 		}
 	}
+	if fields != nil {
+		if u.groups, err = memberOf(fields[0], group); err != nil {
+			return u, err
+		}
+	}
 	return u, nil
+}
+
+// memberOf returns the gids of the groups whose member list (the 4th
+// field of an /etc/group line, comma-separated) has name in it.
+func memberOf(name, group string) ([]int, error) {
+	var gids []int
+	for line := range strings.SplitSeq(group, "\n") {
+		fields := strings.Split(line, ":")
+		if len(fields) < 4 || !slices.Contains(strings.Split(fields[3], ","), name) {
+			continue
+		}
+		gid, err := strconv.Atoi(fields[2])
+		if err != nil {
+			return nil, fmt.Errorf("bad group line %q: %w", line, err)
+		}
+		gids = append(gids, gid)
+	}
+	return gids, nil
 }
 
 // lookupID finds a name or number in a passwd or group file, both

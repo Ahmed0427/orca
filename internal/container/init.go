@@ -87,9 +87,9 @@ func switchUser(spec string) error {
 	if err != nil {
 		return err
 	}
-	// drop the supplementary groups orca inherited from the host
-	if err := syscall.Setgroups(nil); err != nil {
-		return fmt.Errorf("failed to clear groups: %w", err)
+	// replaces the supplementary groups orca inherited from the host
+	if err := syscall.Setgroups(u.groups); err != nil {
+		return fmt.Errorf("failed to set groups: %w", err)
 	}
 	if err := syscall.Setgid(u.gid); err != nil {
 		return fmt.Errorf("failed to set group: %w", err)

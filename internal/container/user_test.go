@@ -1,6 +1,9 @@
 package container
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestResolveUser(t *testing.T) {
 	const passwd = "root:x:0:0:root:/root:/bin/sh\nhaproxy:x:99:98::/var/lib/haproxy:/sbin/nologin\n"
@@ -30,5 +33,27 @@ func TestResolveUser(t *testing.T) {
 				t.Errorf("resolveUser(%q) = %d:%d, want %d:%d", tt.spec, u.uid, u.gid, tt.uid, tt.gid)
 			}
 		})
+	}
+}
+
+func TestResolveUserGroups(t *testing.T) {
+	const passwd = "postgres:x:70:70::/var/lib/postgresql:/bin/sh\n"
+	const group = "postgres:x:70:\nssl-cert:x:101:postgres,www\naudio:x:29:postgres\nwheel:x:10:root\n"
+	tests := []struct {
+		spec string
+		want []int
+	}{
+		{"postgres", []int{101, 29}},
+		{"70", []int{101, 29}},
+		{"1000", nil},
+	}
+	for _, tt := range tests {
+		u, err := resolveUser(tt.spec, passwd, group)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(u.groups, tt.want) {
+			t.Errorf("resolveUser(%q).groups = %v, want %v", tt.spec, u.groups, tt.want)
+		}
 	}
 }
