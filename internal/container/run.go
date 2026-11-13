@@ -22,7 +22,7 @@ import (
 type RunOptions struct {
 	Detach  bool
 	PortMap string
-	Limits  CgroupSpecs
+	Limits  Limits
 }
 
 var (
@@ -110,7 +110,9 @@ func StartAttached(c *Container) error {
 	}
 
 	// Apply cgroups from host using the child's host PID
-	if err := SetupCgroups(c.ID, c.Limits, exeCmd.Process.Pid); err != nil {
+	if g, err := newCgroup(c.ID, c.Limits); err != nil {
+		log.Printf("warning: cgroup apply failed: %v", err)
+	} else if err := g.addProcess(exeCmd.Process.Pid); err != nil {
 		log.Printf("warning: cgroup apply failed: %v", err)
 	}
 
@@ -216,7 +218,9 @@ func RunShim(id string) error {
 	}
 
 	// Apply cgroups from host inside the shim process using the child's host PID
-	if err := SetupCgroups(c.ID, c.Limits, exeCmd.Process.Pid); err != nil {
+	if g, err := newCgroup(c.ID, c.Limits); err != nil {
+		log.Printf("warning: cgroup apply failed: %v", err)
+	} else if err := g.addProcess(exeCmd.Process.Pid); err != nil {
 		log.Printf("warning: cgroup apply failed: %v", err)
 	}
 	ready.Close()

@@ -18,7 +18,7 @@ type Container struct {
 	Cmd       []string
 	Env       []string
 	Ports     string
-	Limits    CgroupSpecs
+	Limits    Limits
 	CreatedAt time.Time
 	Pid       int  // host PID of the container's first process
 	ExitCode  *int // nil while running

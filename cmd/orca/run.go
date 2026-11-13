@@ -36,10 +36,10 @@ func runCommand(args []string) {
 	opts := container.RunOptions{
 		Detach:  *detach,
 		PortMap: *portMap,
-		Limits: container.CgroupSpecs{
-			MemoryMax: *memory,
-			CPUMax:    *cpu,
-			PidsMax:   *pids,
+		Limits: container.Limits{
+			Memory: *memory,
+			CPU:    *cpu,
+			Pids:   *pids,
 		},
 	}
 
