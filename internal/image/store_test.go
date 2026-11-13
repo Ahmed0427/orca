@@ -1,13 +1,13 @@
 package image
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"sync"
 	"testing"
+
+	"github.com/ahmed0427/orca/internal/registry"
 )
 
 func setupStore(t *testing.T) *Store {
@@ -19,18 +19,13 @@ func setupStore(t *testing.T) *Store {
 	return s
 }
 
-func digestOf(b []byte) string {
-	sum := sha256.Sum256(b)
-	return "sha256:" + hex.EncodeToString(sum[:])
-}
-
 // saveFakeImage writes the smallest image VerifyImage accepts:
 // a config blob, one layer dir, and a manifest pointing at them.
 func saveFakeImage(t *testing.T, s *Store, ref string) (manifestDigest, configDigest string) {
 	t.Helper()
 	diffID := "sha256:aaaaaaaaaaaaaaaa"
 	config := []byte(fmt.Sprintf(`{"rootfs":{"diff_ids":[%q]}}`, diffID))
-	configDigest = digestOf(config)
+	configDigest = registry.Digest(config)
 	if err := os.WriteFile(s.blobPath(configDigest), config, 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +36,7 @@ func saveFakeImage(t *testing.T, s *Store, ref string) (manifestDigest, configDi
 	if err := s.SaveManifest(ref, manifest); err != nil {
 		t.Fatal(err)
 	}
-	return digestOf(manifest), configDigest
+	return registry.Digest(manifest), configDigest
 }
 
 func TestSaveAndReadManifest(t *testing.T) {

@@ -67,6 +67,12 @@ type Config struct {
 	} `json:"rootfs"`
 }
 
+// Digest returns the content address of b: "sha256:<hex>".
+func Digest(b []byte) string {
+	sum := sha256.Sum256(b)
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
 type Client struct {
 	httpClient  *http.Client
 	registryURL string
@@ -227,9 +233,7 @@ func (c *Client) Manifest(reference string) (*ManifestResult, error) {
 			runtime.GOOS, runtime.GOARCH)
 	}
 
-	hash := sha256.New()
-	hash.Write(bodyBytes)
-	digestHex := fmt.Sprintf("sha256:%s", hex.EncodeToString(hash.Sum(nil)))
+	digestHex := Digest(bodyBytes)
 
 	if strings.HasPrefix(reference, "sha256:") && digestHex != reference {
 		return nil, fmt.Errorf("manifest digest doesn't match")
@@ -267,11 +271,7 @@ func (c *Client) Config(digest string, size int64) (*Config, []byte, error) {
 		return nil, nil, fmt.Errorf("size mismatch: expected %d bytes, got %d", size, len(buf))
 	}
 
-	hash := sha256.New()
-	hash.Write(buf)
-	db := hash.Sum(nil)
-	d := hex.EncodeToString(db)
-	if fmt.Sprintf("sha256:%s", d) != digest {
+	if Digest(buf) != digest {
 		return nil, nil, fmt.Errorf("config digest don't match")
 	}
 

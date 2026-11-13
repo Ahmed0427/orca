@@ -1,8 +1,8 @@
-package main
+package image
 
 import "testing"
 
-func TestHumanSize(t *testing.T) {
+func TestFormatBytes(t *testing.T) {
 	tests := []struct {
 		in   int64
 		want string
@@ -16,8 +16,8 @@ func TestHumanSize(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		if got := HumanSize(tt.in); got != tt.want {
-			t.Errorf("HumanSize(%d) = %q, want %q", tt.in, got, tt.want)
+		if got := FormatBytes(tt.in); got != tt.want {
+			t.Errorf("FormatBytes(%d) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
 }

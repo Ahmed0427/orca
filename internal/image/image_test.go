@@ -5,13 +5,15 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/ahmed0427/orca/internal/registry"
 )
 
 func TestLayerDirsTopLayerFirst(t *testing.T) {
 	s := setupStore(t)
 	bottom, top := "sha256:111111111111aaaa", "sha256:222222222222aaaa"
 	config := []byte(fmt.Sprintf(`{"rootfs":{"diff_ids":[%q,%q]}}`, bottom, top))
-	configDigest := digestOf(config)
+	configDigest := registry.Digest(config)
 	if err := os.WriteFile(s.blobPath(configDigest), config, 0644); err != nil {
 		t.Fatal(err)
 	}

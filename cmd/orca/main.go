@@ -20,7 +20,7 @@ func main() {
 
 	// internal sentinel commands
 	switch cmd {
-	case "_init_":
+	case container.SentinelInit:
 		if len(os.Args) < 3 {
 			log.Fatal("_init_ requires container id")
 		}
@@ -29,7 +29,7 @@ func main() {
 			os.Exit(1)
 		}
 		return
-	case "_shim_":
+	case container.SentinelShim:
 		if len(os.Args) < 3 {
 			log.Fatal("_shim_ requires container id")
 		}

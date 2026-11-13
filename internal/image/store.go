@@ -134,8 +134,7 @@ func (s *Store) List() ([]string, error) {
 // SaveManifest stores the manifest as a blob named by its sha256,
 // then points ref at that digest.
 func (s *Store) SaveManifest(ref string, raw []byte) error {
-	sum := sha256.Sum256(raw)
-	digest := "sha256:" + hex.EncodeToString(sum[:])
+	digest := registry.Digest(raw)
 	if err := os.WriteFile(s.blobPath(digest), raw, 0644); err != nil {
 		return fmt.Errorf("failed to write manifest blob: %w", err)
 	}

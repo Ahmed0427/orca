@@ -29,8 +29,8 @@ type Options struct {
 // orca re-runs itself with these arguments to become the shim or a
 // container's init process (see main).
 const (
-	sentinelShim = "_shim_"
-	sentinelInit = "_init_"
+	SentinelShim = "_shim_"
+	SentinelInit = "_init_"
 )
 
 func newIsolatedCmd(id string) *exec.Cmd {
@@ -45,7 +45,7 @@ func newIsolatedCmd(id string) *exec.Cmd {
 	}
 
 	netns := (&Endpoint{ContainerID: id}).netns()
-	cmd := exec.Command("ip", "netns", "exec", netns, exe, sentinelInit, id)
+	cmd := exec.Command("ip", "netns", "exec", netns, exe, SentinelInit, id)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Cloneflags: cloneFlags,
 	}
@@ -181,7 +181,7 @@ func (c *Container) runDetached() error {
 		return err
 	}
 
-	shimCmd := exec.Command("/proc/self/exe", sentinelShim, c.ID)
+	shimCmd := exec.Command("/proc/self/exe", SentinelShim, c.ID)
 	shimCmd.SysProcAttr = &syscall.SysProcAttr{
 		Setsid: true,
 	}
