@@ -14,6 +14,8 @@ import (
 )
 
 func Init(id string) error {
+	unix.CloseOnExec(3)
+
 	c, err := Load(id)
 	if err != nil {
 		return err

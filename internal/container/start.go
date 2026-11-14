@@ -139,17 +139,32 @@ func (c *Container) start(stdin io.Reader, stdout, stderr io.Writer) (*exec.Cmd,
 	}
 	defer cgroupDir.Close()
 
+	r, w, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+
 	cmd := newIsolatedCmd(c.ID)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
+	cmd.ExtraFiles = []*os.File{w}
 	// the kernel creates the process inside the cgroup, so it never runs without limits
 	cmd.SysProcAttr.UseCgroupFD = true
 	cmd.SysProcAttr.CgroupFD = int(cgroupDir.Fd())
 
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	w.Close()
+	if err != nil {
 		return nil, fmt.Errorf("start container: %w", err)
 	}
+
 	c.Pid = cmd.Process.Pid
-	return cmd, c.save()
+	if err := c.save(); err != nil {
+		return nil, err
+	}
+
+	_, _ = io.Copy(io.Discard, r)
+	return cmd, nil
 }
 
 func (c *Container) runAttached() error {

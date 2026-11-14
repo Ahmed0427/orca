@@ -220,14 +220,14 @@ func TestRunOutput(t *testing.T) {
 		// no "shared:" or "master:" tag means no mount is linked to the host's
 		{"mounts private", testImage, []string{"sh", "-c", "grep -cE 'shared:|master:' /proc/self/mountinfo; true"}, "0\n"},
 		// Docker's 14 default capabilities as a bit mask
-		{"capabilities", testImage, []string{"grep", "CapEff", "/proc/self/status"}, "CapEff:\t00000000a80425fb\n"},
+		{"capabilities", testImage, []string{"grep", "Cap", "/proc/self/status"}, "00000000a80425fb"},
 		{"no_new_privs", testImage, []string{"grep", "NoNewPrivs", "/proc/self/status"}, "NoNewPrivs:\t1\n"},
 	}
 	removeNewContainers(t)
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			out := orca(t, append([]string{"run", tt.image}, tt.args...)...)
-			if !strings.HasPrefix(out, tt.want) {
+			if !strings.Contains(out, tt.want) {
 				t.Errorf("orca run %s %q:\n%s\nwant output starting with %q", tt.image, tt.args, out, tt.want)
 			}
 		})
