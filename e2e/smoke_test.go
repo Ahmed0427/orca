@@ -219,6 +219,8 @@ func TestRunOutput(t *testing.T) {
 		{"devpts and shm", testImage, []string{"sh", "-c", "grep -q ' /dev/pts devpts ' /proc/mounts && touch /dev/shm/x && echo ok"}, "ok\n"},
 		// no "shared:" or "master:" tag means no mount is linked to the host's
 		{"mounts private", testImage, []string{"sh", "-c", "grep -cE 'shared:|master:' /proc/self/mountinfo; true"}, "0\n"},
+		// Docker's 14 default capabilities as a bit mask
+		{"capabilities", testImage, []string{"grep", "CapEff", "/proc/self/status"}, "CapEff:\t00000000a80425fb\n"},
 	}
 	removeNewContainers(t)
 	for _, tt := range tests {

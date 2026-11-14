@@ -60,6 +60,10 @@ func Init(id string) error {
 	if len(c.Cmd) == 0 {
 		return errors.New("no command given and the image has no default command")
 	}
+	// before switchUser: dropping needs CAP_SETPCAP, which a non-root user lacks
+	if err := dropCapabilities(); err != nil {
+		return err
+	}
 	u, err := switchUser(c.User)
 	if err != nil {
 		return err

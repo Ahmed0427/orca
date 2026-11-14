@@ -40,6 +40,16 @@ Go can't run setup code between "create the process" and "run the user's command
 
 **Where in orca:** `pivotRoot` in `init.go`.
 
+## Capabilities: root split into pieces
+
+The kernel doesn't check "is this root?" but "does this process have the capability for this?". There are ~41 of them: `CAP_SYS_ADMIN` (mount and much more), `CAP_SYS_MODULE` (load kernel code), `CAP_SYS_TIME`, `CAP_NET_ADMIN`… A root process normally has all of them.
+
+Each process has several capability sets. The **bounding set** is the ceiling: no later `exec` can get a capability outside it, and it can only shrink. Orca drops everything from it except Docker's 14 defaults (chown, kill, bind ports below 1024, …). When root then `exec`s the command, it gets exactly those. `/proc/self/status` shows them as hex bit masks (`CapEff`, `CapBnd`); `capsh --decode=<hex>` prints the names.
+
+A non-root user gets no capabilities at all: `setuid` to a non-zero uid clears them.
+
+**Where in orca:** `dropCapabilities` in `caps.go`, called in `Init` before `switchUser`.
+
 ## OverlayFS: a filesystem made of layers
 
 An image is a stack of read-only layer folders. OverlayFS shows them merged as one folder (`root/`). Writes go to a separate folder (`upper/`), so many containers share the same layers without changing them. Deleting a file from a lower layer is recorded in `upper/` as a "whiteout": a character device with number 0/0.
