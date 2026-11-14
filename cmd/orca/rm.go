@@ -26,12 +26,17 @@ func rmCommand(args []string) {
 		if err != nil {
 			log.Fatalf("failed to remove all containers: %v", err)
 		}
+		failed := false
 		for _, id := range containers {
 			if err := container.Remove(id); err != nil {
-				log.Fatalf("remove container failed: %v", err)
+				log.Printf("remove container failed: %v", err) // keep going: one broken container shouldn't block the rest
+				failed = true
 			}
 		}
 		container.DefaultBridge.Teardown()
+		if failed {
+			os.Exit(1)
+		}
 		fmt.Println("all containers are removed")
 		return
 	}
