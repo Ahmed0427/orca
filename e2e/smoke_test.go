@@ -199,6 +199,8 @@ func TestRunOutput(t *testing.T) {
 		{"HOME", realImage, []string{"sh", "-c", "echo $HOME"}, "/var/lib/haproxy\n"},
 		{"/dev/null", testImage, []string{"sh", "-c", "test -c /dev/null && echo ok > /dev/null && echo ok"}, "ok\n"},
 		{"devpts and shm", testImage, []string{"sh", "-c", "grep -q ' /dev/pts devpts ' /proc/mounts && touch /dev/shm/x && echo ok"}, "ok\n"},
+		// no "shared:" or "master:" tag means no mount is linked to the host's
+		{"mounts private", testImage, []string{"sh", "-c", "grep -cE 'shared:|master:' /proc/self/mountinfo; true"}, "0\n"},
 	}
 	removeNewContainers(t)
 	for _, tt := range tests {

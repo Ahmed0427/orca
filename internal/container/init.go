@@ -23,6 +23,11 @@ func Init(id string) error {
 		return fmt.Errorf("failed to set hostname: %w", err)
 	}
 
+	// cut every mount link to the host, so no mount below leaks out or in
+	if err := unix.Mount("", "/", "", unix.MS_REC|unix.MS_PRIVATE, ""); err != nil {
+		return fmt.Errorf("failed to make mounts private: %w", err)
+	}
+
 	if err := changeRoot(c.rootfs()); err != nil {
 		return fmt.Errorf("failed to change root: %w", err)
 	}

@@ -18,6 +18,14 @@ Children inherit their parent's namespaces, so everything the container starts s
 
 **Where in orca:** `newIsolatedCmd` in `internal/container/start.go` sets the clone flags; `Init` in `init.go` runs inside them.
 
+## Mount propagation: private mounts
+
+A new mount namespace starts as a copy of the host's mounts, and a copy can stay *linked* to the original. On most hosts (systemd) `/` is **shared**: a mount made on either side appears on the other. **Slave** means mounts flow from the host into the copy only. **Private** means no link at all. `/proc/self/mountinfo` shows the link as `shared:N` or `master:N`.
+
+Orca makes every mount private (`MS_REC|MS_PRIVATE` on `/`) before it mounts anything, so the container's `/proc` and `/dev` never show up on the host, and the host's later mounts never show up inside.
+
+**Where in orca:** the first `unix.Mount` in `Init` (`init.go`).
+
 ## The re-exec trick: how orca gets inside
 
 Go can't run setup code between "create the process" and "run the user's command". So orca starts **itself** again (`/proc/self/exe _init_ <id>`) in the new namespaces. `main` sees `_init_` and calls `container.Init`, which sets the hostname, changes root, mounts `/proc`, and finally `exec`s the user's command. `exec` replaces the program but keeps the PID, so the whole chain is one process.
