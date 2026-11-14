@@ -89,14 +89,6 @@ func TestPulledImageIsListedAndValid(t *testing.T) {
 	orca(t, "verify", testImage)
 }
 
-func TestRunEcho(t *testing.T) {
-	removeNewContainers(t)
-	out := orca(t, "run", testImage, "echo", "hello from orca")
-	if !strings.Contains(out, "hello from orca") {
-		t.Errorf("unexpected output:\n%s", out)
-	}
-}
-
 func TestRunExitCode(t *testing.T) {
 	removeNewContainers(t)
 	err := exec.Command(orcaBin, "run", testImage, "sh", "-c", "exit 3").Run()
@@ -190,48 +182,31 @@ func TestRunMissingCommandFailsClearly(t *testing.T) {
 	}
 }
 
-// haproxy's entrypoint puts "haproxy" in front of arguments starting with "-".
-func TestRunUsesEntrypoint(t *testing.T) {
-	removeNewContainers(t)
-	if out := orca(t, "run", realImage, "-v"); !strings.Contains(out, "HAProxy version") {
-		t.Errorf("entrypoint didn't run:\n%s", out)
+// TestRunOutput runs one command per case and checks how its output starts.
+func TestRunOutput(t *testing.T) {
+	tests := []struct {
+		name  string
+		image string
+		args  []string
+		want  string
+	}{
+		{"echo", testImage, []string{"echo", "hello from orca"}, "hello from orca"},
+		// haproxy's entrypoint puts "haproxy" in front of arguments starting with "-"
+		{"entrypoint", realImage, []string{"-v"}, "HAProxy version"},
+		{"working dir", realImage, []string{"pwd"}, "/var/lib/haproxy\n"},
+		{"file owners kept", realImage, []string{"stat", "-c", "%U", "/var/lib/haproxy"}, "haproxy\n"},
+		{"image user", realImage, []string{"id", "-un"}, "haproxy\n"},
+		{"HOME", realImage, []string{"sh", "-c", "echo $HOME"}, "/var/lib/haproxy\n"},
+		{"/dev/null", testImage, []string{"sh", "-c", "test -c /dev/null && echo ok > /dev/null && echo ok"}, "ok\n"},
+		{"devpts and shm", testImage, []string{"sh", "-c", "grep -q ' /dev/pts devpts ' /proc/mounts && touch /dev/shm/x && echo ok"}, "ok\n"},
 	}
-}
-
-func TestRunStartsInWorkingDir(t *testing.T) {
 	removeNewContainers(t)
-	if out := orca(t, "run", realImage, "pwd"); strings.TrimSpace(out) != "/var/lib/haproxy" {
-		t.Errorf("pwd = %q, want /var/lib/haproxy", out)
-	}
-}
-
-func TestRunKeepsFileOwners(t *testing.T) {
-	removeNewContainers(t)
-	if out := orca(t, "run", realImage, "stat", "-c", "%U", "/var/lib/haproxy"); strings.TrimSpace(out) != "haproxy" {
-		t.Errorf("/var/lib/haproxy owner = %q, want haproxy", out)
-	}
-}
-
-func TestRunHasDevNull(t *testing.T) {
-	removeNewContainers(t)
-	orca(t, "run", testImage, "sh", "-c", "test -c /dev/null && echo hi > /dev/null")
-}
-
-func TestRunHasDevptsAndShm(t *testing.T) {
-	removeNewContainers(t)
-	orca(t, "run", testImage, "sh", "-c", "grep -q ' /dev/pts devpts ' /proc/mounts && touch /dev/shm/x")
-}
-
-func TestRunAsImageUser(t *testing.T) {
-	removeNewContainers(t)
-	if out := orca(t, "run", realImage, "id", "-un"); strings.TrimSpace(out) != "haproxy" {
-		t.Errorf("user = %q, want haproxy", out)
-	}
-}
-
-func TestRunSetsHome(t *testing.T) {
-	removeNewContainers(t)
-	if out := orca(t, "run", realImage, "sh", "-c", "echo $HOME"); strings.TrimSpace(out) != "/var/lib/haproxy" {
-		t.Errorf("HOME = %q, want /var/lib/haproxy", out)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out := orca(t, append([]string{"run", tt.image}, tt.args...)...)
+			if !strings.HasPrefix(out, tt.want) {
+				t.Errorf("orca run %s %q:\n%s\nwant output starting with %q", tt.image, tt.args, out, tt.want)
+			}
+		})
 	}
 }
