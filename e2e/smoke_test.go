@@ -105,10 +105,9 @@ func runDetached(t *testing.T, args ...string) string {
 	return out[len(out)-1]
 }
 
-func TestPidIsHostPid(t *testing.T) {
-	removeNewContainers(t)
-	id := runDetached(t, "sleep", "1000")
-
+// statePid returns the host PID that orca saved for container id.
+func statePid(t *testing.T, id string) int {
+	t.Helper()
 	var state struct{ Pid int }
 	b, err := os.ReadFile("/var/orca/containers/" + id + "/state.json")
 	if err != nil {
@@ -117,15 +116,34 @@ func TestPidIsHostPid(t *testing.T) {
 	if err := json.Unmarshal(b, &state); err != nil {
 		t.Fatal(err)
 	}
-	if state.Pid <= 1 {
-		t.Fatalf("saved Pid = %d, want the container's PID on the host", state.Pid)
+	return state.Pid
+}
+
+func TestPidIsHostPid(t *testing.T) {
+	removeNewContainers(t)
+	id := runDetached(t, "sleep", "1000")
+	pid := statePid(t, id)
+	if pid <= 1 {
+		t.Fatalf("saved Pid = %d, want the container's PID on the host", pid)
 	}
-	cgroup, err := os.ReadFile(fmt.Sprintf("/proc/%d/cgroup", state.Pid))
+	cgroup, err := os.ReadFile(fmt.Sprintf("/proc/%d/cgroup", pid))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(cgroup), "/orca/"+id) {
-		t.Errorf("PID %d is not in the container's cgroup: %s", state.Pid, cgroup)
+		t.Errorf("PID %d is not in the container's cgroup: %s", pid, cgroup)
+	}
+}
+
+// nsenter -m lands in the root of the container's mount namespace. After
+// chroot that was still the host's /; after pivot_root it's the image's.
+func TestHostRootIsGone(t *testing.T) {
+	removeNewContainers(t)
+	pid := statePid(t, runDetached(t, "sleep", "1000"))
+	// ls exits 1 when the path is missing, so only the output matters
+	out, _ := exec.Command("nsenter", "-t", fmt.Sprint(pid), "-m", "/bin/ls", "-d", "/var/orca").CombinedOutput()
+	if !strings.Contains(string(out), "ls: /var/orca: No such file") {
+		t.Errorf("host's /var/orca is reachable from the container's mount namespace:\n%s", out)
 	}
 }
 

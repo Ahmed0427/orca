@@ -28,7 +28,7 @@ func Init(id string) error {
 		return fmt.Errorf("failed to make mounts private: %w", err)
 	}
 
-	if err := changeRoot(c.rootfs()); err != nil {
+	if err := pivotRoot(c.rootfs()); err != nil {
 		return fmt.Errorf("failed to change root: %w", err)
 	}
 
@@ -121,14 +121,22 @@ func readIfExists(path string) (string, error) {
 	return string(b), err
 }
 
-func changeRoot(newRoot string) error {
-	if err := syscall.Chroot(newRoot); err != nil {
-		return fmt.Errorf("chroot failed: %w", err)
+// pivotRoot makes newRoot the container's /. Unlike chroot, which only
+// changes where paths start, it takes the host's root out of the mount
+// namespace, so there's nothing left to climb back to.
+func pivotRoot(newRoot string) error {
+	if err := unix.Chdir(newRoot); err != nil {
+		return err
 	}
-	if err := syscall.Chdir("/"); err != nil {
-		return fmt.Errorf("chdir after chroot failed: %w", err)
+	// pivot_root(".", ".") stacks the old root on top of the new one at /,
+	// and unmounting "." then removes the old root (man 2 pivot_root)
+	if err := unix.PivotRoot(".", "."); err != nil {
+		return fmt.Errorf("pivot_root failed: %w", err)
 	}
-	return nil
+	if err := unix.Unmount(".", unix.MNT_DETACH); err != nil {
+		return fmt.Errorf("failed to unmount the old root: %w", err)
+	}
+	return unix.Chdir("/")
 }
 
 // mountDev gives the container its own /dev with only harmless devices.

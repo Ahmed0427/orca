@@ -116,7 +116,7 @@ sequenceDiagram
     C->>K: create cgroup, write limits
     C->>K: clone into cgroup + new namespaces:<br/>ip netns exec … orca _init_ <id>
     K->>I: same process, now inside the container
-    I->>K: sethostname, chroot, mount /proc
+    I->>K: private mounts, sethostname, pivot_root, mount /proc and /dev
     I->>K: exec("echo hi") — replaces orca, same PID
     K-->>C: process exits (Wait returns)
     C->>K: endpoint.detach (remove netns, veth, rules)

@@ -32,6 +32,14 @@ Go can't run setup code between "create the process" and "run the user's command
 
 **Where in orca:** `newIsolatedCmd` (start), `cmd/orca/main.go` (the `_init_` case), `Init` in `init.go`.
 
+## pivot_root, and why chroot isn't enough
+
+`chroot(dir)` only changes where a process's paths start. The host's `/` is still mounted in the namespace, just out of sight. Root inside can climb back out: make a folder, `chroot` into it **without** `cd`-ing in, so the current folder is now *outside* the root, then `cd ..` as many times as needed and `chroot .` there. That's the classic escape.
+
+`pivot_root(new, old)` instead swaps which mount is the namespace's `/` and moves the old root to `old`. Orca uses `pivot_root(".", ".")`: the old root ends up stacked on top of the new one, and `umount(".", MNT_DETACH)` removes it. After that the host's `/` isn't in the namespace at all, so there's nothing to climb back to. It needs private mounts (previous section) and a new root that is a mount point, which the overlay is.
+
+**Where in orca:** `pivotRoot` in `init.go`.
+
 ## OverlayFS: a filesystem made of layers
 
 An image is a stack of read-only layer folders. OverlayFS shows them merged as one folder (`root/`). Writes go to a separate folder (`upper/`), so many containers share the same layers without changing them. Deleting a file from a lower layer is recorded in `upper/` as a "whiteout": a character device with number 0/0.
