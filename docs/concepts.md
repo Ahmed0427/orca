@@ -48,7 +48,9 @@ Each process has several capability sets. The **bounding set** is the ceiling: n
 
 A non-root user gets no capabilities at all: `setuid` to a non-zero uid clears them.
 
-**Where in orca:** `dropCapabilities` in `caps.go`, called in `Init` before `switchUser`.
+One hole is left: a setuid-root program (`su`, `passwd`) gives whoever runs it root again. **no_new_privs** closes it: once set, `exec` never adds privileges (setuid bits and file capabilities are ignored). It's inherited by every child and can't be turned off.
+
+**Where in orca:** `dropCapabilities` in `caps.go`, called in `Init` before `switchUser`; `PR_SET_NO_NEW_PRIVS` just before the final `exec`.
 
 ## OverlayFS: a filesystem made of layers
 

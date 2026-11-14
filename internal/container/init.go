@@ -84,6 +84,11 @@ func Init(id string) error {
 	if err != nil {
 		return fmt.Errorf("command %q not found in the container: %w", c.Cmd[0], err)
 	}
+	// from here on, exec can't add privileges: setuid programs like su and
+	// file capabilities are ignored. It's inherited and can't be undone.
+	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
+		return fmt.Errorf("failed to set no_new_privs: %w", err)
+	}
 	return syscall.Exec(path, c.Cmd, env)
 }
 
