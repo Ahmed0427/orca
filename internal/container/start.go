@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -34,7 +33,7 @@ const (
 	SentinelInit = "_init_"
 )
 
-func newIsolatedCmd(id string) *exec.Cmd {
+func newIsolatedCmd(id string) (*exec.Cmd, error) {
 	const cloneFlags = syscall.CLONE_NEWNS |
 		syscall.CLONE_NEWUTS |
 		syscall.CLONE_NEWPID |
@@ -42,7 +41,7 @@ func newIsolatedCmd(id string) *exec.Cmd {
 
 	exe, err := os.Executable()
 	if err != nil {
-		log.Fatalf("failed to get executable path: %v", err)
+		return nil, fmt.Errorf("failed to get executable path: %w", err)
 	}
 
 	netns := (&endpoint{ContainerID: id}).netns()
@@ -51,7 +50,7 @@ func newIsolatedCmd(id string) *exec.Cmd {
 		Cloneflags: cloneFlags,
 	}
 
-	return cmd
+	return cmd, nil
 }
 
 func hasEnv(env []string, key string) bool {
@@ -100,7 +99,11 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 		return nil, err
 	}
 
-	c.IP = DefaultBridge.attach(c.ID, c.Ports).IP
+	endpoint, err := DefaultBridge.attach(c.ID, c.Ports)
+	if err != nil {
+		return nil, err
+	}
+	c.IP = endpoint.IP
 	if err := c.save(); err != nil {
 		return nil, err
 	}
@@ -145,7 +148,10 @@ func (c *Container) start(stdin io.Reader, stdout, stderr io.Writer) (*exec.Cmd,
 	}
 	defer r.Close()
 
-	cmd := newIsolatedCmd(c.ID)
+	cmd, err := newIsolatedCmd(c.ID)
+	if err != nil {
+		return nil, fmt.Errorf("new isolated cmd: %w", err)
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, stdout, stderr
 	cmd.ExtraFiles = []*os.File{w}
 	// the kernel creates the process inside the cgroup, so it never runs without limits
