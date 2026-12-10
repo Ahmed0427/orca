@@ -1,11 +1,11 @@
 package main
 
 import (
-	"encoding/hex"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"slices"
 
 	"github.com/ahmed0427/orca/internal/container"
 )
@@ -21,15 +21,17 @@ func rmCommand(args []string) {
 		os.Exit(1)
 	}
 
+	containers, err := container.IDs()
+	if err != nil {
+		log.Fatalf("failed to get containers IDs: %v", err)
+	}
+
 	if flags.Arg(0) == "all" {
-		containers, err := container.IDs()
-		if err != nil {
-			log.Fatalf("failed to remove all containers: %v", err)
-		}
 		failed := false
 		for _, id := range containers {
 			if err := container.Remove(id); err != nil {
-				log.Printf("remove container failed: %v", err) // keep going: one broken container shouldn't block the rest
+				// keep going: one broken container shouldn't block the rest
+				log.Printf("remove container failed: %v", err)
 				failed = true
 			}
 		}
@@ -41,7 +43,7 @@ func rmCommand(args []string) {
 		return
 	}
 
-	if !isValidHex(flags.Arg(0)) {
+	if !slices.Contains(containers, flags.Arg(0)) {
 		fullRef := parseRef(flags.Arg(0)).String()
 		if err := openStore().Remove(fullRef); err != nil {
 			log.Fatalf("remove image failed: %v", err)
@@ -53,9 +55,4 @@ func rmCommand(args []string) {
 		}
 		fmt.Printf("container with ID %s is removed\n", flags.Arg(0))
 	}
-}
-
-func isValidHex(s string) bool {
-	_, err := hex.DecodeString(s)
-	return err == nil
 }
