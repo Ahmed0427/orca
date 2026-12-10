@@ -70,7 +70,12 @@ func Init(id string) error {
 	if err != nil {
 		return err
 	}
-	env := append(slices.Clone(c.Env), "HOSTNAME="+c.ID)
+	env := slices.Clone(c.Env)
+	if !slices.ContainsFunc(c.Env, func(s string) bool {
+		return strings.HasPrefix(s, "HOSTNAME=")
+	}) {
+		env = append(env, "HOSTNAME="+c.ID)
+	}
 	if !hasEnv(env, "HOME") {
 		env = append(env, "HOME="+u.home)
 	}

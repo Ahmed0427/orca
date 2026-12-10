@@ -244,3 +244,13 @@ func TestRunEnv(t *testing.T) {
 		t.Errorf("got:\n%s\nwant output starting with %q", out, want)
 	}
 }
+
+// TestRunEnvHostname checks that HOSTNAME appears exactly once
+func TestRunEnvHostname(t *testing.T) {
+	removeNewContainers(t)
+	out := orca(t, "run", "-e", "HOSTNAME=custom", testImage,
+		"sh", "-c", "env | grep -c ^HOSTNAME=; printenv HOSTNAME")
+	if want := "1\ncustom\n"; !strings.HasPrefix(out, want) {
+		t.Errorf("got:\n%s\nwant output starting with %q", out, want)
+	}
+}
