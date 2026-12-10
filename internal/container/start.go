@@ -22,8 +22,9 @@ import (
 )
 
 type Options struct {
-	Ports  string // "hostPort:containerPort"
-	Limits Limits
+	Ports   string // "hostPort:containerPort"
+	EnvVars []string
+	Limits  Limits
 }
 
 // orca re-runs itself with these arguments to become the shim or a
@@ -80,6 +81,19 @@ func Create(img *image.Image, cmd []string, opts Options) (*Container, error) {
 		env = append(env, "PATH="+defaultPath)
 	}
 	env = append(env, "TERM="+os.Getenv("TERM"))
+	for _, v := range opts.EnvVars {
+		keyExists := false
+		k, _, _ := strings.Cut(v, "=")
+		for i := range env {
+			if strings.HasPrefix(env[i], k+"=") {
+				keyExists = true
+				env[i] = v
+			}
+		}
+		if !keyExists {
+			env = append(env, v)
+		}
+	}
 
 	c := &Container{
 		ID:         id,

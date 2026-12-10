@@ -5,9 +5,22 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/ahmed0427/orca/internal/container"
 )
+
+type EnvVars []string
+
+func (m *EnvVars) String() string { return strings.Join(*m, ",") }
+func (m *EnvVars) Set(v string) error {
+	k, _, ok := strings.Cut(v, "=")
+	if !ok || k == "" {
+		return fmt.Errorf("expected KEY=VALUE, got %q", v)
+	}
+	*m = append(*m, v)
+	return nil
+}
 
 func runCommand(args []string) {
 	flags := flag.NewFlagSet("run", flag.ExitOnError)
@@ -17,6 +30,8 @@ func runCommand(args []string) {
 		flags.PrintDefaults()
 	}
 
+	var envVars EnvVars
+	flags.Var(&envVars, "e", "set an environment `KEY=VALUE` (repeatable)")
 	detach := flags.Bool("d", false, "Run container in background and print container ID")
 	portMap := flags.String("p", "", "Publish a port (hostPort:containerPort)")
 	memory := flags.String("memory", "", "Memory limit (e.g. 256m)")
@@ -34,7 +49,8 @@ func runCommand(args []string) {
 	fullRef := parseRef(flags.Arg(0)).String()
 
 	opts := container.Options{
-		Ports: *portMap,
+		Ports:   *portMap,
+		EnvVars: envVars,
 		Limits: container.Limits{
 			Memory: *memory,
 			CPU:    *cpu,

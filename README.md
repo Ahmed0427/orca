@@ -146,6 +146,7 @@ This creates a new container from an image and runs it.
 |---------------------|------------------------------------------------------|
 | `-d`                | Run in the background and print the container ID     |
 | `-p HOST:CONTAINER` | Forward a TCP port from the host to the container    |
+| `-e KEY=VALUE`      | Set an environment variable; repeat for more         |
 | `-memory LIMIT`     | Memory limit, like `256m` or `1g`                    |
 | `-cpu N`            | CPU limit in cores, like `0.5` or `1.5` (min `0.01`) |
 | `-pids N`           | Maximum number of processes in the container         |
@@ -164,6 +165,7 @@ With no command and no default in the image, `run` fails.
 Orca also applies the image's environment, working directory and user.
 It adds a default `PATH` if the image doesn't set one.
 It also sets `HOSTNAME`, `TERM` and `HOME`.
+`-e` adds variables and overrides the image's, plus `PATH`, `TERM` and `HOME`.
 
 #### Foreground
 
@@ -268,7 +270,7 @@ orca rm IMAGE|CONTAINER_ID|all
 
 `rm` looks at the argument to decide what you mean:
 
-- A hex string is a container ID.
+- An existing container's ID removes that container.
   If the container is still running, it gets killed.
   Then its cgroup, mount, network namespace, port rule and state directory go away.
 - `all` removes every container.
@@ -291,11 +293,8 @@ image busybox:musl is removed
 
 There's no `stop` command yet, so `rm` is how you stop a background container.
 
-A couple of gotchas:
-
-- An image name that happens to be valid hex, like `beef`, is treated as a container ID.
-- Orca doesn't check whether containers still use an image you remove.
-  Remove the containers first.
+Orca doesn't check whether containers still use an image you remove.
+Remove the containers first.
 
 ### `verify`: check an image on disk
 

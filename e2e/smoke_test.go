@@ -233,3 +233,14 @@ func TestRunOutput(t *testing.T) {
 		})
 	}
 }
+
+// TestRunEnv checks that -e adds new variables and overrides ones the
+// container would get anyway, without leaving a second copy behind.
+func TestRunEnv(t *testing.T) {
+	removeNewContainers(t)
+	out := orca(t, "run", "-e", "PATH=/bin", "-e", "FOO=bar", testImage,
+		"sh", "-c", "env | grep -c ^PATH=; printenv PATH; printenv FOO")
+	if want := "1\n/bin\nbar\n"; !strings.HasPrefix(out, want) {
+		t.Errorf("got:\n%s\nwant output starting with %q", out, want)
+	}
+}
