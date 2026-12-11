@@ -208,23 +208,26 @@ func (c *Container) runAttached() error {
 // wait blocks until the container's first process exits, then frees
 // its network and records the exit code.
 func (c *Container) wait(cmd *exec.Cmd) error {
-	code := 0
-	if err := cmd.Wait(); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			code = exitErr.ExitCode()
-			// killed by a signal: report 128+signal, like a shell does
-			if ws, ok := exitErr.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-				code = 128 + int(ws.Signal())
-			}
-		} else {
-			code = 1
-		}
-	}
-
+	code := exitCode(cmd.Wait())
 	c.endpoint().detach()
 	c.ExitCode = &code
 	return c.save()
+}
+
+// exitCode turns the error from waiting on a process into the code a
+// shell would report: 128+signal if a signal killed it.
+func exitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		return 1
+	}
+	if ws, ok := exitErr.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		return 128 + int(ws.Signal())
+	}
+	return exitErr.ExitCode()
 }
 
 func (c *Container) runDetached() error {

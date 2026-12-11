@@ -43,6 +43,8 @@ func main() {
 	switch cmd {
 	case "run":
 		runCommand(os.Args[2:])
+	case "exec":
+		execCommand(os.Args[2:])
 	case "pull":
 		pullCommand(os.Args[2:])
 	case "rm":
@@ -72,6 +74,7 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "Usage: orca <command> [args...]\n\n")
 	fmt.Fprintf(os.Stderr, "Commands:\n")
 	fmt.Fprintf(os.Stderr, "  run        Run a command in a new container\n")
+	fmt.Fprintf(os.Stderr, "  exec       Run a command in a running container\n")
 	fmt.Fprintf(os.Stderr, "  pull       Pull an image from a registry\n")
 	fmt.Fprintf(os.Stderr, "  rm         Remove an image tag or container\n")
 	fmt.Fprintf(os.Stderr, "  stop       Stop a running container\n")

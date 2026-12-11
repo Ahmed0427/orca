@@ -306,3 +306,21 @@ func TestLogs(t *testing.T) {
 	}
 	t.Errorf("logs is missing the container's output:\n%s", out)
 }
+
+// TestExec checks that exec runs inside the container, with its
+// environment, and passes the command's exit code through.
+func TestExec(t *testing.T) {
+	removeNewContainers(t)
+	fields := strings.Fields(orca(t, "run", "-d", "-e", "FOO=bar", testImage, "sleep", "1000"))
+	id := fields[len(fields)-1]
+	out := orca(t, "exec", id, "sh", "-c", "cat /proc/self/cgroup; echo $FOO")
+	if !strings.Contains(out, "/orca/"+id) || !strings.HasSuffix(out, "bar\n") {
+		t.Errorf("exec did not run in the container's cgroup with its env:\n%s", out)
+	}
+
+	err := exec.Command(orcaBin, "exec", id, "sh", "-c", "exit 3").Run()
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 3 {
+		t.Errorf("orca exec exited with %v, want exit status 3", err)
+	}
+}

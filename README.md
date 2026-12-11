@@ -22,7 +22,7 @@ Please don't run untrusted images with it.
 - Linux with kernel 5.14 or newer, since Orca relies on `cgroup.kill`.
 - cgroups v2 at `/sys/fs/cgroup`, with the `cpu`, `memory` and `pids` controllers.
 - OverlayFS support in the kernel.
-- `ip` (from iproute2), `iptables` and `sysctl` on the host.
+- `ip` (from iproute2), `iptables`, `sysctl` and `nsenter` on the host.
 - Go 1.25.4 or newer.
 - Root to run Orca. Building it doesn't need root.
 
@@ -64,6 +64,7 @@ Usage: orca <command> [args...]
 
 Commands:
   run        Run a command in a new container
+  exec       Run a command in a running container
   pull       Pull an image from a registry
   rm         Remove an image tag or container
   stop       Stop a running container
@@ -240,6 +241,26 @@ Any limit you leave out means that resource is unlimited.
 - Outbound internet through NAT, with `1.1.1.1` as its DNS server.
 - Docker's default set of capabilities, and nothing more.
 - `no_new_privs`, so setuid programs can't hand root back.
+
+### `exec`: run a command in a running container
+
+```text
+orca exec CONTAINER_ID COMMAND...
+```
+
+This runs a command inside a container that is already running.
+It uses `nsenter` to join the container's namespaces and root filesystem.
+Its input and output are connected to your terminal.
+`orca exec` exits with the command's exit code.
+
+```text
+$ sudo ./orca exec 673a1b2cd4e1 /bin/echo hi
+hi
+```
+
+It gets the container's environment and cgroup, so the limits apply.
+It is still less isolated than the container itself: it runs as root, with
+all capabilities.
 
 ### `containers`: list containers
 
