@@ -35,6 +35,14 @@ func (c *Container) Status() string {
 	if c.ExitCode != nil {
 		return fmt.Sprintf("Exited (%d)", *c.ExitCode)
 	}
+	if c.Pid == 0 {
+		return "Created"
+	}
+	// nobody recorded an exit code (the shim or orca run was killed),
+	// so ask the kernel whether anything is still running
+	if alive, err := cgroupFor(c.ID).populated(); err == nil && !alive {
+		return "Exited (unknown)"
+	}
 	return "Up"
 }
 

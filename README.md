@@ -66,6 +66,7 @@ Commands:
   run        Run a command in a new container
   pull       Pull an image from a registry
   rm         Remove an image tag or container
+  stop       Stop a running container
   verify     Verify structural integrity of an image
   images     List downloaded image tags
   containers List containers
@@ -261,6 +262,8 @@ CONTAINER ID    IMAGE                               COMMAND         STATUS      
 
 Commands longer than 12 characters get cut short.
 Exited containers stick around until you remove them, just like in Docker.
+If a container died and nobody recorded its exit code, it shows
+`Exited (unknown)`.
 
 ### `rm`: remove a container or an image
 
@@ -291,10 +294,31 @@ Deleted: d0407800f885
 image busybox:musl is removed
 ```
 
-There's no `stop` command yet, so `rm` is how you stop a background container.
+`rm` kills a running container right away.
+Use `stop` first if it should get a chance to shut down cleanly.
 
 Orca doesn't check whether containers still use an image you remove.
 Remove the containers first.
+
+### `stop`: stop a container
+
+```text
+orca stop CONTAINER_ID
+```
+
+This sends SIGTERM to the container's first process and waits up to 10
+seconds for the container to exit.
+If it's still running after that, every process in it gets SIGKILL.
+The container stays listed, as `Exited`, until you `rm` it.
+
+The first process is PID 1 inside the container, and PID 1 ignores SIGTERM
+unless it sets a handler.
+So a plain `sleep 1000` always waits the full 10 seconds, like in Docker.
+
+```text
+$ sudo ./orca stop 673a1b2cd4e1
+container with ID 673a1b2cd4e1 is stopped
+```
 
 ### `verify`: check an image on disk
 

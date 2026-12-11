@@ -1,7 +1,9 @@
 package container
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -71,17 +73,37 @@ func (g *cgroup) setLimits(l Limits) error {
 
 // destroy kills every process in the cgroup and removes it.
 func (g *cgroup) destroy() error {
-	err := os.WriteFile(filepath.Join(g.path, "cgroup.kill"), []byte("1"), 0644)
+	err := g.kill()
 	if os.IsNotExist(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if err := g.waitEmpty(2 * time.Second); err != nil {
+	return os.Remove(g.path)
+}
+
+// kill sends SIGKILL to every process in the cgroup and waits until
+// they are all gone.
+func (g *cgroup) kill() error {
+	err := os.WriteFile(filepath.Join(g.path, "cgroup.kill"), []byte("1"), 0644)
+	if err != nil {
 		return err
 	}
-	return os.Remove(g.path)
+	return g.waitEmpty(2 * time.Second)
+}
+
+// populated reports whether the cgroup has live processes.
+func (g *cgroup) populated() (bool, error) {
+	events := filepath.Join(g.path, "cgroup.events")
+	data, err := os.ReadFile(events)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil // cgroup is gone
+	}
+	if err != nil {
+		return false, err
+	}
+	return strings.Contains(string(data), "populated 1"), nil
 }
 
 // waitEmpty returns once cgroup.events says "populated 0". inotify makes

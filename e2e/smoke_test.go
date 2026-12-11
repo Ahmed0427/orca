@@ -254,3 +254,38 @@ func TestRunEnvHostname(t *testing.T) {
 		t.Errorf("got:\n%s\nwant output starting with %q", out, want)
 	}
 }
+
+// TestStopIsGraceful checks that stop sends SIGTERM first: the container
+// traps it and exits with its own code, well before the 10s kill.
+func TestStopIsGraceful(t *testing.T) {
+	removeNewContainers(t)
+	id := runDetached(t, "sh", "-c", "trap 'exit 7' TERM; sleep 1000 & wait")
+
+	// once sleep is running, sh has already set its trap
+	for range 50 {
+		b, err := os.ReadFile("/sys/fs/cgroup/orca/" + id + "/cgroup.procs")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(strings.Fields(string(b))) >= 2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	start := time.Now()
+	orca(t, "stop", id)
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("stop took %v, want the container to exit on SIGTERM", d)
+	}
+
+	// the shim records the exit code just after the container is gone
+	var out string
+	for range 50 {
+		if out = orca(t, "containers"); strings.Contains(out, "Exited (7)") {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Errorf("want the container to show Exited (7):\n%s", out)
+}
