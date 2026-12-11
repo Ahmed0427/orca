@@ -67,6 +67,7 @@ Commands:
   pull       Pull an image from a registry
   rm         Remove an image tag or container
   stop       Stop a running container
+  logs       Print a detached container's output
   verify     Verify structural integrity of an image
   images     List downloaded image tags
   containers List containers
@@ -204,13 +205,8 @@ $ sudo ./orca run -d busybox:musl sleep 1000
 673a1b2cd4e1
 ```
 
-There's no `logs` command yet.
-A detached container's stdout and stderr go to a file in its state directory:
-
-```bash
-id=673a1b2cd4e1
-sudo cat /var/orca/containers/$id/output.log
-```
+A detached container's stdout and stderr go to a file in its state directory.
+`orca logs` prints that file; see [`logs`](#logs-show-a-containers-output).
 
 #### Ports
 
@@ -319,6 +315,24 @@ So a plain `sleep 1000` always waits the full 10 seconds, like in Docker.
 $ sudo ./orca stop 673a1b2cd4e1
 container with ID 673a1b2cd4e1 is stopped
 ```
+
+### `logs`: show a container's output
+
+```text
+orca logs CONTAINER_ID
+```
+
+This prints everything a detached container has written so far, stdout and
+stderr mixed, in the order they were written.
+The output lives in `/var/orca/containers/<id>/output.log` and is deleted
+with the container.
+
+```text
+$ sudo ./orca logs 673a1b2cd4e1
+hello from the background
+```
+
+Foreground containers write straight to your terminal, so they have no logs.
 
 ### `verify`: check an image on disk
 

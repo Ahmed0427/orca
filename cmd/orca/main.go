@@ -49,6 +49,8 @@ func main() {
 		rmCommand(os.Args[2:])
 	case "stop":
 		stopCommand(os.Args[2:])
+	case "logs":
+		logsCommand(os.Args[2:])
 	case "verify":
 		verifyCommand(os.Args[2:])
 	case "images":
@@ -73,6 +75,7 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  pull       Pull an image from a registry\n")
 	fmt.Fprintf(os.Stderr, "  rm         Remove an image tag or container\n")
 	fmt.Fprintf(os.Stderr, "  stop       Stop a running container\n")
+	fmt.Fprintf(os.Stderr, "  logs       Print a detached container's output\n")
 	fmt.Fprintf(os.Stderr, "  verify     Verify structural integrity of an image\n")
 	fmt.Fprintf(os.Stderr, "  images     List downloaded image tags\n")
 	fmt.Fprintf(os.Stderr, "  containers List containers\n")

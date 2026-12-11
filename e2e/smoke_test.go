@@ -289,3 +289,20 @@ func TestStopIsGraceful(t *testing.T) {
 	}
 	t.Errorf("want the container to show Exited (7):\n%s", out)
 }
+
+// TestLogs checks that logs prints a detached container's stdout and stderr.
+func TestLogs(t *testing.T) {
+	removeNewContainers(t)
+	id := runDetached(t, "sh", "-c", "echo to-stdout; echo to-stderr >&2")
+
+	// the container may not have written anything yet
+	var out string
+	for range 50 {
+		out = orca(t, "logs", id)
+		if strings.Contains(out, "to-stdout\n") && strings.Contains(out, "to-stderr\n") {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Errorf("logs is missing the container's output:\n%s", out)
+}
